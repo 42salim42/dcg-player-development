@@ -380,6 +380,182 @@ async function loadRecentEvaluations() {
     }
 
 }
+// Openstaande ontwikkeldoelen ophalen
+async function loadOpenGoals() {
+
+    const container = document.getElementById(
+        'openGoalsContainer'
+    );
+
+    try {
+
+        const { data: goals, error } = await supabaseClient
+            .from('development_goals')
+            .select(`
+                id,
+                title,
+                description,
+                target_date,
+                status,
+                players (
+                    first_name,
+                    last_name,
+                    teams (
+                        name
+                    )
+                )
+            `)
+            .in('status', ['open', 'in_progress'])
+            .order('target_date', {
+                ascending: true,
+                nullsFirst: false
+            })
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+        if (error) {
+            throw error;
+        }
+
+        container.replaceChildren();
+
+        // Controleren of er openstaande doelen bestaan
+        if (goals.length === 0) {
+
+            container.innerHTML = `
+                <div class="stat-card text-center py-4">
+
+                    <i class="bi bi-bullseye stat-icon"
+                       style="font-size: 40px;"></i>
+
+                    <h5 class="mt-3">
+                        Geen openstaande ontwikkeldoelen
+                    </h5>
+
+                    <p class="stat-label mb-3">
+                        Actieve ontwikkeldoelen verschijnen hier.
+                    </p>
+
+                    <a href="ontwikkeling.html"
+                       class="btn btn-dcg">
+
+                        <i class="bi bi-graph-up-arrow"></i>
+                        Naar ontwikkeling
+
+                    </a>
+
+                </div>
+            `;
+
+            return;
+
+        }
+
+        // Ontwikkeldoelen weergeven
+        const list = document.createElement('div');
+
+        list.className = 'd-flex flex-column gap-3';
+
+        goals.forEach(goal => {
+
+            const playerName = [
+                goal.players?.first_name,
+                goal.players?.last_name
+            ].filter(Boolean).join(' ') || 'Onbekende speelster';
+
+            const teamName =
+                goal.players?.teams?.name || '-';
+
+            const inProgress =
+                goal.status === 'in_progress';
+
+            const card = document.createElement('div');
+
+            card.className = 'stat-card';
+
+            card.innerHTML = `
+                <div class="d-flex align-items-center gap-3">
+
+                    <i class="bi bi-bullseye stat-icon"></i>
+
+                    <div class="goal-title fw-bold"></div>
+
+                </div>
+
+                <div class="goal-player stat-label mt-2"></div>
+
+                <div class="goal-description stat-label mt-2"></div>
+
+                <hr>
+
+                <div class="d-flex justify-content-between
+                            align-items-center flex-wrap gap-2">
+
+                    <div class="stat-label">
+
+                        <i class="bi bi-calendar-event"></i>
+
+                        <span class="goal-date"></span>
+
+                    </div>
+
+                    <span class="goal-status badge"></span>
+
+                </div>
+            `;
+
+            card.querySelector('.goal-title').textContent =
+                goal.title;
+
+            card.querySelector('.goal-player').textContent =
+                playerName + ' · ' + teamName;
+
+            card.querySelector('.goal-description').textContent =
+                goal.description || '';
+
+            card.querySelector('.goal-date').textContent =
+                goal.target_date
+                    ? formatDate(goal.target_date)
+                    : 'Geen streefdatum';
+
+            const statusElement =
+                card.querySelector('.goal-status');
+
+            statusElement.textContent =
+                inProgress ? 'In uitvoering' : 'Openstaand';
+
+            statusElement.classList.add(
+                inProgress ? 'text-bg-warning' : 'text-bg-secondary'
+            );
+
+            list.appendChild(card);
+
+        });
+
+        container.appendChild(list);
+
+    } catch (error) {
+
+        console.error(
+            'Ontwikkeldoelen ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="stat-card text-center py-4">
+
+                <i class="bi bi-exclamation-circle text-danger"></i>
+
+                <p class="mt-2 mb-0">
+                    Ontwikkeldoelen konden niet worden opgehaald.
+                </p>
+
+            </div>
+        `;
+
+    }
+
+}
 // Dashboard initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -437,7 +613,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 await Promise.all([
     loadDashboardStatistics(),
     loadDashboardTeams(),
-    loadRecentEvaluations()
+    loadRecentEvaluations(),
+    loadOpenGoals()
 ]);
 
     } catch (error) {
