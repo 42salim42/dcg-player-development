@@ -208,6 +208,178 @@ async function loadDashboardTeams() {
     }
 
 }
+// Recente evaluaties ophalen
+async function loadRecentEvaluations() {
+
+    const container = document.getElementById(
+        'recentEvaluationsContainer'
+    );
+
+    try {
+
+        const { data: evaluations, error } = await supabaseClient
+            .from('evaluations')
+            .select(`
+                id,
+                evaluation_date,
+                players (
+                    first_name,
+                    last_name,
+                    teams (
+                        name
+                    )
+                ),
+                development_blocks (
+                    name
+                )
+            `)
+            .order('evaluation_date', { ascending: false })
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+        if (error) {
+            throw error;
+        }
+
+        container.replaceChildren();
+
+        // Controleren of er evaluaties bestaan
+        if (evaluations.length === 0) {
+
+            container.innerHTML = `
+                <div class="stat-card text-center py-4">
+
+                    <i class="bi bi-clipboard-check stat-icon"
+                       style="font-size: 40px;"></i>
+
+                    <h5 class="mt-3">
+                        Nog geen evaluaties
+                    </h5>
+
+                    <p class="stat-label mb-3">
+                        De meest recente evaluaties verschijnen hier.
+                    </p>
+
+                    <a href="evaluatie.html"
+                       class="btn btn-dcg">
+
+                        <i class="bi bi-plus-lg"></i>
+                        Nieuwe evaluatie
+
+                    </a>
+
+                </div>
+            `;
+
+            return;
+
+        }
+
+        // Kaart voor recente evaluaties
+        const card = document.createElement('div');
+
+        card.className = 'stat-card';
+
+        evaluations.forEach((evaluation, index) => {
+
+            const player = evaluation.players;
+
+            const playerName = [
+                player?.first_name,
+                player?.last_name
+            ].filter(Boolean).join(' ') || 'Onbekende speelster';
+
+            const teamName = player?.teams?.name || '-';
+
+            const blockName =
+                evaluation.development_blocks?.name ||
+                'Geen ontwikkelblok';
+
+            const row = document.createElement('div');
+
+            row.className =
+                'd-flex align-items-center gap-3 py-3';
+
+            if (index > 0) {
+
+                row.style.borderTop = '1px solid #30303c';
+
+            }
+
+            row.innerHTML = `
+                <div class="d-flex align-items-center
+                            justify-content-center rounded-circle"
+                     style="width: 44px;
+                            height: 44px;
+                            flex-shrink: 0;
+                            background: #442039;
+                            color: #ec4899;
+                            font-weight: bold;">
+
+                    <span class="player-initial"></span>
+
+                </div>
+
+                <div class="flex-grow-1">
+
+                    <div class="player-name fw-bold"></div>
+
+                    <div class="evaluation-info stat-label"></div>
+
+                    <div class="evaluation-date stat-label"></div>
+
+                </div>
+
+                <button class="btn btn-sm text-dcg"
+                        type="button"
+                        title="Evaluatie bekijken"
+                        disabled>
+
+                    <i class="bi bi-chevron-right"></i>
+
+                </button>
+            `;
+
+            row.querySelector('.player-initial').textContent =
+                playerName.charAt(0).toUpperCase();
+
+            row.querySelector('.player-name').textContent =
+                playerName;
+
+            row.querySelector('.evaluation-info').textContent =
+                teamName + ' · ' + blockName;
+
+            row.querySelector('.evaluation-date').textContent =
+                formatDate(evaluation.evaluation_date);
+
+            card.appendChild(row);
+
+        });
+
+        container.appendChild(card);
+
+    } catch (error) {
+
+        console.error(
+            'Recente evaluaties ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="stat-card text-center py-4">
+
+                <i class="bi bi-exclamation-circle text-danger"></i>
+
+                <p class="mt-2 mb-0">
+                    Recente evaluaties konden niet worden opgehaald.
+                </p>
+
+            </div>
+        `;
+
+    }
+
+}
 // Dashboard initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -261,10 +433,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             trainerName.textContent = profile.full_name;
         }
 
-// Live statistieken en teams laden
+// Dashboardgegevens laden
 await Promise.all([
     loadDashboardStatistics(),
-    loadDashboardTeams()
+    loadDashboardTeams(),
+    loadRecentEvaluations()
 ]);
 
     } catch (error) {
