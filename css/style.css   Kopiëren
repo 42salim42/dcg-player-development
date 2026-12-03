@@ -1,0 +1,76 @@
+/* DCG Player Development */
+/* Centrale huisstijl */
+
+:root {
+    --dcg-primary: #ec4899;
+    --dcg-primary-dark: #be185d;
+    --dcg-primary-light: #fce7f3;
+    --dcg-dark: #111827;
+    --dcg-black: #000000;
+    --dcg-white: #ffffff;
+    --dcg-background: #f8fafc;
+    --dcg-text: #1f2937;
+    --dcg-muted: #6b7280;
+    --dcg-border: #e5e7eb;
+    --dcg-success: #16a34a;
+    --dcg-warning: #f59e0b;
+    --dcg-danger: #dc2626;
+    --dcg-radius: 12px;
+}
+
+/* Algemene instellingen */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background-color: var(--dcg-background);
+    color: var(--dcg-text);
+}
+
+/* Primaire knop */
+
+.btn-dcg {
+    background-color: var(--dcg-primary);
+    color: var(--dcg-white);
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-weight: 600;
+    transition: background-color 0.2s ease;
+}
+
+.btn-dcg:hover {
+    background-color: var(--dcg-primary-dark);
+    color: var(--dcg-white);
+}
+
+/* Kaarten */
+
+.dcg-card {
+    background-color: var(--dcg-white);
+    border: 1px solid var(--dcg-border);
+    border-radius: var(--dcg-radius);
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Navigatie */
+
+.dcg-navbar {
+    background-color: var(--dcg-dark);
+    color: var(--dcg-white);
+}
+
+/* Tekstkleuren */
+
+.text-dcg {
+    color: var(--dcg-primary);
+}
+
+.text-muted-dcg {
+    color: var(--dcg-muted);
+}
