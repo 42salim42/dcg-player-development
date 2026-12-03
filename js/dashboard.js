@@ -4,6 +4,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
 
     const trainerName = document.getElementById('trainerName');
+    const logoutButton = document.getElementById('logoutButton');
 
     try {
 
@@ -13,6 +14,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!user) {
             return;
         }
+
+        // Uitlogknop activeren
+        logoutButton.disabled = false;
+
+        logoutButton.addEventListener('click', async () => {
+
+            logoutButton.disabled = true;
+
+            clearMessage();
+
+            try {
+
+                await logout();
+
+            } catch (error) {
+
+                showMessage(
+                    'Uitloggen is niet gelukt. Probeer het opnieuw.',
+                    'danger'
+                );
+
+                logoutButton.disabled = false;
+
+            }
+
+        });
 
         // Trainersprofiel ophalen
         const profile = await getTrainerProfile();
@@ -25,11 +52,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (trainerName) {
             trainerName.textContent = profile.full_name;
         }
-
-        showMessage(
-            'Trainersprofiel succesvol opgehaald.',
-            'success'
-        );
 
     } catch (error) {
 
