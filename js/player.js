@@ -59,7 +59,37 @@ async function loadPlayerProfile(playerId) {
 
 }
 
+// Leeftijd automatisch berekenen
+function calculatePlayerAge(birthDate) {
 
+    if (!birthDate) {
+        return null;
+    }
+
+    const [year, month, day] =
+        birthDate.split('-').map(Number);
+
+    const today = new Date();
+
+    let age = today.getFullYear() - year;
+
+    const currentMonth = today.getMonth() + 1;
+    const currentDay = today.getDate();
+
+    // Controleren of de verjaardag al is geweest
+    if (
+        currentMonth < month ||
+        (
+            currentMonth === month &&
+            currentDay < day
+        )
+    ) {
+        age--;
+    }
+
+    return age >= 0 ? age : null;
+
+}
 // Gegevens weergeven
 function renderPlayerProfile(player) {
 
@@ -104,7 +134,14 @@ function renderPlayerProfile(player) {
             ? player.birth_date.split('-').reverse().join('-')
             : '-';
 
+// Leeftijd weergeven
+const age = calculatePlayerAge(player.birth_date);
 
+document.getElementById('profileAge')
+    .textContent =
+        age !== null
+            ? `${age} jaar`
+            : '-';
     // Voetbalgegevens
     document.getElementById('profilePosition')
         .textContent = player.position || '-';
