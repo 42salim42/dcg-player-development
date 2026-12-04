@@ -752,11 +752,16 @@ const profileLink = column.querySelector(
     '.player-profile-link'
 );
 
-profileLink.href =
-    'speler.html?id=' + encodeURIComponent(player.id);
-        grid.appendChild(column);
+profileLink.disabled = false;
 
-    });
+profileLink.addEventListener('click', (event) => {
+
+    event.preventDefault();
+
+    window.location.href =
+        'speler.html?id=' + encodeURIComponent(player.id);
+
+});
 
     container.appendChild(grid);
 
