@@ -553,6 +553,368 @@ function initializeEditTeamForm(user) {
     });
 
 }
+// Veiligheidscontroles voor team verwijderen
+async function getTeamDeletionCounts(teamId) {
+
+    const [players, evaluations, criteria, blocks] =
+        await Promise.all([
+
+            getTeamRecordCount('players', teamId),
+
+            getTeamEvaluationCount(teamId),
+
+            getTeamRecordCount('criteria', teamId),
+
+            getTeamRecordCount('development_blocks', teamId)
+
+        ]);
+
+    return {
+        players,
+        evaluations,
+        criteria,
+        blocks
+    };
+
+}
+
+
+// Formulier voor team verwijderen initialiseren
+function initializeDeleteTeamForm(user) {
+
+    const deleteButton =
+        document.getElementById('deleteTeamButton');
+
+    const modalElement =
+        document.getElementById('deleteTeamModal');
+
+    const form =
+        document.getElementById('deleteTeamForm');
+
+    const confirmButton =
+        document.getElementById('confirmDeleteTeamButton');
+
+    const confirmationInput =
+        document.getElementById('deleteTeamConfirmation');
+
+    const safetyMessage =
+        document.getElementById('deleteSafetyMessage');
+
+    const messageContainer =
+        document.getElementById('deleteTeamMessage');
+
+    const modal =
+        bootstrap.Modal.getOrCreateInstance(modalElement);
+
+    let canDelete = false;
+
+    let deleting = false;
+
+    let checking = false;
+
+
+    // Melding tonen
+    function showDeleteMessage(message, type = 'danger') {
+
+        const alert = document.createElement('div');
+
+        alert.className = `alert alert-${type}`;
+
+        alert.textContent = message;
+
+        messageContainer.replaceChildren(alert);
+
+    }
+
+
+    // Bevestigingsknop controleren
+    function updateConfirmButton() {
+
+        confirmButton.disabled =
+
+            !currentTeam ||
+
+            !canDelete ||
+
+            deleting ||
+
+            checking ||
+
+            confirmationInput.value !== currentTeam.name;
+
+    }
+
+
+    // Veiligheidscontroles uitvoeren
+    async function checkDeletionSafety() {
+
+        canDelete = false;
+
+        checking = true;
+
+        confirmationInput.disabled = true;
+
+        updateConfirmButton();
+
+        safetyMessage.className = 'alert alert-info';
+
+        safetyMessage.textContent =
+            'Veiligheidscontroles worden uitgevoerd...';
+
+        try {
+
+            const counts =
+                await getTeamDeletionCounts(currentTeam.id);
+
+            document.getElementById('deletePlayerCount')
+                .textContent = counts.players;
+
+            document.getElementById('deleteEvaluationCount')
+                .textContent = counts.evaluations;
+
+            document.getElementById('deleteCriteriaCount')
+                .textContent = counts.criteria;
+
+            document.getElementById('deleteBlockCount')
+                .textContent = counts.blocks;
+
+            canDelete =
+                counts.players === 0 &&
+                counts.evaluations === 0 &&
+                counts.criteria === 0 &&
+                counts.blocks === 0;
+
+            if (canDelete) {
+
+                safetyMessage.className =
+                    'alert alert-success';
+
+                safetyMessage.textContent =
+                    'Alle veiligheidscontroles zijn geslaagd. ' +
+                    'Het team bevat geen gekoppelde gegevens.';
+
+                confirmationInput.disabled = false;
+
+            } else {
+
+                safetyMessage.className =
+                    'alert alert-warning';
+
+                safetyMessage.textContent =
+                    'Dit team kan niet worden verwijderd, ' +
+                    'omdat er gekoppelde gegevens aanwezig zijn.';
+
+            }
+
+        } catch (error) {
+
+            console.error(
+                'Veiligheidscontrole mislukt:',
+                error
+            );
+
+            canDelete = false;
+
+            safetyMessage.className =
+                'alert alert-danger';
+
+            safetyMessage.textContent =
+                'De veiligheidscontroles konden niet worden uitgevoerd.';
+
+        } finally {
+
+            checking = false;
+
+            updateConfirmButton();
+
+        }
+
+    }
+
+
+    // Verwijderknop activeren
+    deleteButton.disabled = false;
+
+
+    // Bevestigingsvenster openen
+    deleteButton.addEventListener('click', async () => {
+
+        if (!currentTeam || deleting || checking) {
+            return;
+        }
+
+        canDelete = false;
+
+        form.reset();
+
+        messageContainer.replaceChildren();
+
+        confirmationInput.disabled = true;
+
+        confirmButton.disabled = true;
+
+        document.getElementById('deleteTeamName')
+            .textContent = currentTeam.name;
+
+        document.getElementById('deleteTeamSeason')
+            .textContent = 'Seizoen ' + currentTeam.season;
+
+        document.getElementById('deleteConfirmationName')
+            .textContent = currentTeam.name;
+
+        [
+            'deletePlayerCount',
+            'deleteEvaluationCount',
+            'deleteCriteriaCount',
+            'deleteBlockCount'
+        ].forEach(id => {
+
+            document.getElementById(id).textContent = '-';
+
+        });
+
+        modal.show();
+
+        await checkDeletionSafety();
+
+    });
+
+
+    // Ingevoerde teamnaam controleren
+    confirmationInput.addEventListener(
+        'input',
+        updateConfirmButton
+    );
+
+
+    // Voorkomen dat venster tijdens controle of verwijderen sluit
+    modalElement.addEventListener('hide.bs.modal', event => {
+
+        if (deleting || checking) {
+            event.preventDefault();
+        }
+
+    });
+
+
+    // Team definitief verwijderen
+    form.addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+        if (
+            !currentTeam ||
+            !canDelete ||
+            deleting ||
+            checking ||
+            confirmationInput.value !== currentTeam.name
+        ) {
+            return;
+        }
+
+        deleting = true;
+
+        messageContainer.replaceChildren();
+
+        confirmButton.disabled = true;
+
+        confirmationInput.disabled = true;
+
+        confirmButton.innerHTML = `
+            <span class="spinner-border
+                         spinner-border-sm me-2"></span>
+            Verwijderen...
+        `;
+
+        try {
+
+            // Laatste veiligheidscontrole
+            const counts =
+                await getTeamDeletionCounts(currentTeam.id);
+
+            if (
+                counts.players > 0 ||
+                counts.evaluations > 0 ||
+                counts.criteria > 0 ||
+                counts.blocks > 0
+            ) {
+
+                canDelete = false;
+
+                await checkDeletionSafety();
+
+                showDeleteMessage(
+                    'Het team bevat inmiddels gekoppelde gegevens.'
+                );
+
+                return;
+
+            }
+
+            // Team verwijderen
+            const { data, error } = await supabaseClient
+                .from('teams')
+                .delete()
+                .eq('id', currentTeam.id)
+                .eq('trainer_id', user.id)
+                .eq('name', currentTeam.name)
+                .select('id')
+                .single();
+
+            if (error) {
+                throw error;
+            }
+
+            if (!data) {
+                throw new Error('Team is niet verwijderd.');
+            }
+
+            // Terug naar dashboard
+            window.location.replace('index.html');
+
+        } catch (error) {
+
+            console.error(
+                'Team verwijderen mislukt:',
+                error
+            );
+
+            if (error.code === '23503') {
+
+                showDeleteMessage(
+                    'Het team kan niet worden verwijderd ' +
+                    'omdat er gekoppelde gegevens aanwezig zijn.'
+                );
+
+            } else {
+
+                showDeleteMessage(
+                    'Het team kon niet worden verwijderd. ' +
+                    'Vernieuw de pagina en probeer het opnieuw.'
+                );
+
+            }
+
+            await checkDeletionSafety();
+
+        } finally {
+
+            deleting = false;
+
+            confirmationInput.disabled = !canDelete;
+
+            confirmButton.innerHTML = `
+                <i class="bi bi-trash me-1"></i>
+                Definitief verwijderen
+            `;
+
+            updateConfirmButton();
+
+        }
+
+    });
+
+}
 // Teamdetailpagina initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -582,6 +944,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         await loadTeamDetails(teamId, user);
 
         initializeEditTeamForm(user);
+
+        initializeDeleteTeamForm(user);
 
         // Daarna teamgegevens ophalen
         await Promise.all([
