@@ -378,7 +378,8 @@ function initializePlayerSave() {
 
             form.reset();
 
-
+            // Speelstersoverzicht vernieuwen
+            await loadPlayers();
             // Succesmelding tonen
             showMessage(
                 `${firstName} ${lastName}`.trim() +
@@ -431,6 +432,333 @@ function initializePlayerSave() {
     });
 
 }
+// Opgehaalde speelsters
+let availablePlayers = [];
+
+
+// Speelsters ophalen uit Supabase
+async function loadPlayers() {
+
+    const container =
+        document.getElementById('playersContainer');
+
+    container.innerHTML = `
+        <div class="text-center py-5">
+
+            <div class="spinner-border text-dcg"
+                 role="status">
+            </div>
+
+            <p class="mt-3">
+                Speelsters worden opgehaald...
+            </p>
+
+        </div>
+    `;
+
+    try {
+
+        const { data, error } = await supabaseClient
+            .from('players')
+            .select(`
+                id,
+                team_id,
+                first_name,
+                last_name,
+                position,
+                shirt_number,
+                preferred_foot,
+                player_role,
+                active,
+                teams (
+                    name,
+                    season
+                ),
+                evaluations (count),
+                development_goals (count)
+            `)
+            .order('first_name', { ascending: true })
+            .order('last_name', { ascending: true });
+
+        if (error) {
+            throw error;
+        }
+
+        availablePlayers = data || [];
+
+        renderPlayers(availablePlayers);
+
+    } catch (error) {
+
+        console.error(
+            'Speelsters ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="alert alert-danger">
+                De speelsters konden niet worden opgehaald.
+            </div>
+        `;
+
+    }
+
+}
+
+
+// Spelerskaarten weergeven
+function renderPlayers(players) {
+
+    const container =
+        document.getElementById('playersContainer');
+
+    container.replaceChildren();
+
+
+    // Geen speelsters beschikbaar
+    if (players.length === 0) {
+
+        container.innerHTML = `
+            <div class="dcg-card text-center py-5">
+
+                <i class="bi bi-people text-dcg"
+                   style="font-size: 45px;">
+                </i>
+
+                <h5 class="mt-3">
+                    Nog geen speelsters
+                </h5>
+
+                <p class="text-muted mb-0">
+                    Voeg je eerste speelster toe.
+                </p>
+
+            </div>
+        `;
+
+        return;
+
+    }
+
+
+    // Aantal speelsters tonen
+    const counter = document.createElement('p');
+
+    counter.className = 'text-muted mb-3';
+
+    counter.textContent =
+        players.length === 1
+            ? '1 speelster'
+            : `${players.length} speelsters`;
+
+    container.appendChild(counter);
+
+
+    // Raster voor spelerskaarten
+    const grid = document.createElement('div');
+
+    grid.className = 'row g-3';
+
+
+    players.forEach(player => {
+
+        const column = document.createElement('div');
+
+        column.className =
+            'col-12 col-md-6 col-xl-4';
+
+        column.innerHTML = `
+
+            <div class="h-100 p-4"
+                 style="background: #1e1e28;
+                        color: #ffffff;
+                        border: 1px solid #30303c;
+                        border-radius: 16px;">
+
+                <div class="d-flex align-items-center gap-3">
+
+                    <div class="player-initials
+                                rounded-circle
+                                d-flex
+                                align-items-center
+                                justify-content-center"
+                         style="width: 58px;
+                                height: 58px;
+                                flex-shrink: 0;
+                                background: #442039;
+                                color: #ec4899;
+                                font-size: 22px;
+                                font-weight: bold;">
+                    </div>
+
+                    <div class="flex-grow-1"
+                         style="min-width: 0;">
+
+                        <h5 class="player-name mb-1"
+                            style="overflow-wrap: anywhere;">
+                        </h5>
+
+                        <div class="player-team small"
+                             style="color: #a1a1b0;">
+                        </div>
+
+                        <div class="player-status small mt-1">
+                        </div>
+
+                    </div>
+
+                    <div class="player-number"
+                         style="color: #ec4899;
+                                font-size: 26px;
+                                font-weight: bold;">
+                    </div>
+
+                </div>
+
+                <hr>
+
+                <div class="d-flex justify-content-between mb-2">
+
+                    <span style="color: #a1a1b0;">
+                        Positie
+                    </span>
+
+                    <span class="player-position"></span>
+
+                </div>
+
+                <div class="d-flex justify-content-between mb-2">
+
+                    <span style="color: #a1a1b0;">
+                        Voorkeursbeen
+                    </span>
+
+                    <span class="player-foot"></span>
+
+                </div>
+
+                <div class="d-flex justify-content-between">
+
+                    <span style="color: #a1a1b0;">
+                        Spelersrol
+                    </span>
+
+                    <span class="player-role"></span>
+
+                </div>
+
+                <hr>
+
+                <div class="row text-center">
+
+                    <div class="col-6">
+
+                        <div class="player-evaluations"
+                             style="font-size: 26px;
+                                    font-weight: bold;">
+                        </div>
+
+                        <small style="color: #a1a1b0;">
+                            Evaluaties
+                        </small>
+
+                    </div>
+
+                    <div class="col-6">
+
+                        <div class="player-goals"
+                             style="font-size: 26px;
+                                    font-weight: bold;">
+                        </div>
+
+                        <small style="color: #a1a1b0;">
+                            Ontwikkeldoelen
+                        </small>
+
+                    </div>
+
+                </div>
+
+                <button type="button"
+                        class="btn btn-dcg w-100 mt-4"
+                        disabled>
+
+                    Profiel bekijken
+
+                    <i class="bi bi-arrow-right ms-1"></i>
+
+                </button>
+
+            </div>
+        `;
+
+
+        // Naam en initialen
+        const fullName = [
+            player.first_name,
+            player.last_name
+        ].filter(Boolean).join(' ');
+
+        const initials = (
+            (player.first_name?.charAt(0) || '') +
+            (player.last_name?.charAt(0) || '')
+        ).toUpperCase();
+
+        column.querySelector('.player-initials')
+            .textContent = initials;
+
+        column.querySelector('.player-name')
+            .textContent = fullName;
+
+        column.querySelector('.player-team')
+            .textContent = player.teams?.name || '-';
+
+
+        // Actieve status
+        const status =
+            column.querySelector('.player-status');
+
+        status.textContent =
+            player.active ? '● Actief' : '● Inactief';
+
+        status.style.color =
+            player.active ? '#86efac' : '#fbbf24';
+
+
+        // Voetbalgegevens
+        column.querySelector('.player-number')
+            .textContent =
+                player.shirt_number !== null
+                    ? '#' + player.shirt_number
+                    : '-';
+
+        column.querySelector('.player-position')
+            .textContent = player.position || '-';
+
+        column.querySelector('.player-foot')
+            .textContent = player.preferred_foot || '-';
+
+        column.querySelector('.player-role')
+            .textContent = player.player_role || '-';
+
+
+        // Statistieken
+        column.querySelector('.player-evaluations')
+            .textContent =
+                player.evaluations?.[0]?.count ?? 0;
+
+        column.querySelector('.player-goals')
+            .textContent =
+                player.development_goals?.[0]?.count ?? 0;
+
+
+        grid.appendChild(column);
+
+    });
+
+    container.appendChild(grid);
+
+}
 // Speelsterspagina initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -450,6 +778,7 @@ initializePlayerForm();
 initializePlayerSave();
 
 await loadPlayerTeams(user);
+await loadPlayers();
 
     } catch (error) {
 
