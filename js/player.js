@@ -1041,29 +1041,85 @@ function initializeEditPlayerForm() {
     const modal = document.getElementById('editPlayerModal');
     const form = document.getElementById('editPlayerForm');
     const button = document.getElementById('editPlayerButton');
-    form.addEventListener('submit', event => event.preventDefault());
+    const save = document.getElementById('saveEditedPlayerButton');
+    const field = name => document.getElementById('editPlayer' + name);
+    const note = Array.from(form.querySelectorAll('p')).find(p => p.textContent.includes('Opslaan wordt in een volgende bouwstap'));
+    const fields = {FirstName:'first_name', LastName:'last_name', BirthDate:'birth_date', ShirtNumber:'shirt_number', Position:'position', PreferredFoot:'preferred_foot', Role:'player_role', Active:'active'};
+    let original = null;
+    let saving = false;
+    function message(text, error = false) {
+        if (note) { note.textContent = text; note.style.color = error ? '#fca5a5' : '#a1a1b0'; note.setAttribute('role','status'); }
+    }
+    function read() {
+        const value = name => field(name).value.trim();
+        return {first_name:value('FirstName'), last_name:value('LastName') || null, birth_date:value('BirthDate') || null, shirt_number:value('ShirtNumber') === '' ? null : Number(value('ShirtNumber')), position:value('Position') || null, preferred_foot:value('PreferredFoot') || null, player_role:value('Role') || null, active:field('Active').checked};
+    }
+    function validate() {
+        const data = read();
+        const allowed = (v, options) => v === null || options.includes(v);
+        let error = '';
+        if (!data.first_name || data.first_name.length > 100) error = 'Vul een voornaam van maximaal 100 tekens in.';
+        else if (data.last_name && data.last_name.length > 100) error = 'De achternaam mag maximaal 100 tekens bevatten.';
+        else if (data.birth_date && data.birth_date > field('BirthDate').max) error = 'De geboortedatum mag niet in de toekomst liggen.';
+        else if (data.shirt_number !== null && (!Number.isInteger(data.shirt_number) || data.shirt_number < 1 || data.shirt_number > 99)) error = 'Kies een geheel rugnummer tussen 1 en 99.';
+        else if (!allowed(data.position,['Keeper','Verdediging','Middenveld','Aanval']) || !allowed(data.preferred_foot,['Links','Rechts','Beide']) || !allowed(data.player_role,['Basisspeelster','Wisselspeelster','Aanvoerder','Vice-aanvoerder'])) error = 'Kies een geldige voetbaloptie.';
+        else if (!form.checkValidity()) error = 'Controleer de ingevulde velden.';
+        const changed = original !== null && Object.keys(data).some(key => data[key] !== original[key]);
+        save.disabled = saving || !!error || !changed;
+        message(error || (changed ? 'Je kunt de wijzigingen opslaan.' : 'Er zijn nog geen wijzigingen.'), !!error);
+        return !error && changed;
+    }
     modal.addEventListener('show.bs.modal', event => {
-        if (!currentPlayer) { event.preventDefault(); return; }
+        if (!currentPlayer || saving) { event.preventDefault(); return; }
         form.reset();
-        const player = currentPlayer;
-        const values = {
-            FirstName: player.first_name,
-            LastName: player.last_name,
-            BirthDate: player.birth_date,
-            ShirtNumber: player.shirt_number,
-            Position: player.position,
-            PreferredFoot: player.preferred_foot,
-            Role: player.player_role
-        };
-        for (const [key, value] of Object.entries(values)) {
-            document.getElementById('editPlayer' + key).value = value ?? '';
+        for (const [name,key] of Object.entries(fields)) {
+            if (name === 'Active') field(name).checked = currentPlayer[key] === true;
+            else field(name).value = currentPlayer[key] ?? '';
         }
-        document.getElementById('editPlayerActive').checked = player.active === true;
-        document.getElementById('editPlayerName').textContent = [player.first_name, player.last_name].filter(Boolean).join(' ');
-        document.getElementById('editPlayerInitials').textContent = ((player.first_name?.charAt(0) || '') + (player.last_name?.charAt(0) || '')).toUpperCase();
-        document.getElementById('editPlayerTeam').textContent = [player.teams?.name, player.teams?.season].filter(Boolean).join(' · ') || '-';
+        field('Name').textContent = [currentPlayer.first_name,currentPlayer.last_name].filter(Boolean).join(' ');
+        field('Initials').textContent = ((currentPlayer.first_name?.charAt(0)||'')+(currentPlayer.last_name?.charAt(0)||'')).toUpperCase();
+        field('Team').textContent = [currentPlayer.teams?.name,currentPlayer.teams?.season].filter(Boolean).join(' · ') || '-';
         const now = new Date();
-        document.getElementById('editPlayerBirthDate').max = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        field('BirthDate').max = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        original = read();
+        validate();
+    });
+    form.addEventListener('input', () => { if (!saving) validate(); });
+    form.addEventListener('change', () => { if (!saving) validate(); });
+    modal.addEventListener('hide.bs.modal', event => { if (saving) event.preventDefault(); });
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (saving || !currentPlayer || !validate()) return;
+        const data = read();
+        const id = currentPlayer.id;
+        saving = true;
+        save.disabled = true;
+        const controls = Array.from(form.querySelectorAll('input, select, button')).filter(el => el !== save);
+        const previous = controls.map(el => el.disabled);
+        controls.forEach(el => el.disabled = true);
+        message('Wijzigingen worden opgeslagen...');
+        let success = false;
+        try {
+            if (!await requireAuth()) return;
+            const {data: updated, error} = await supabaseClient.from('players').update(data).eq('id',id).select('id,team_id,first_name,last_name,birth_date,shirt_number,position,preferred_foot,player_role,active').single();
+            if (error) throw error;
+            currentPlayer = {...currentPlayer,...updated};
+            renderPlayerProfile(currentPlayer);
+            success = true;
+            original = read();
+        } catch (error) {
+            console.error('Speelster wijzigen mislukt:', error);
+            message('Opslaan mislukt. Controleer je verbinding en toegangsrechten en probeer opnieuw.', true);
+        } finally {
+            saving = false;
+            controls.forEach((el,i) => el.disabled = previous[i]);
+            save.disabled = success || !form.checkValidity();
+        }
+        if (success) {
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+            await loadPlayerStatistics(id);
+            showMessage('De spelersgegevens zijn opgeslagen.');
+        }
     });
     button.disabled = false;
 }
