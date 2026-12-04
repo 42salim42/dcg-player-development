@@ -441,6 +441,130 @@
         </div>
 
     </main>
+    <!-- Modal team wijzigen -->
+
+<div class="modal fade"
+     id="editTeamModal"
+     tabindex="-1"
+     aria-labelledby="editTeamModalLabel"
+     aria-hidden="true"
+     data-bs-theme="dark">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content"
+             style="background: #1e1e28;
+                    border: 1px solid #30303c;
+                    border-radius: 16px;">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title"
+                    id="editTeamModalLabel">
+
+                    <i class="bi bi-pencil text-dcg me-2"></i>
+
+                    Team wijzigen
+
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Sluiten">
+                </button>
+
+            </div>
+
+            <form id="editTeamForm">
+
+                <div class="modal-body">
+
+                    <p class="stat-label mb-4">
+                        Pas de gegevens van het team aan.
+                    </p>
+
+                    <div id="editTeamMessage"></div>
+
+                    <div class="mb-3">
+
+                        <label for="editTeamName"
+                               class="form-label">
+
+                            Teamnaam *
+
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="editTeamName"
+                               maxlength="100"
+                               required>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label for="editTeamSeason"
+                               class="form-label">
+
+                            Seizoen *
+
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="editTeamSeason"
+                               maxlength="9"
+                               pattern="[0-9]{4}/[0-9]{4}"
+                               title="Gebruik het formaat 2026/2027"
+                               required>
+
+                    </div>
+
+                    <div class="alert alert-info mb-0">
+
+                        <i class="bi bi-info-circle me-2"></i>
+
+                        Alle gekoppelde speelsters en
+                        evaluaties blijven behouden.
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+
+                        Annuleren
+
+                    </button>
+
+                    <button type="submit"
+                            id="updateTeamButton"
+                            class="btn btn-dcg"
+                            disabled>
+
+                        <i class="bi bi-floppy me-1"></i>
+
+                        Wijzigingen opslaan
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Einde modal team wijzigen -->
 
     <footer class="container text-center py-4">
 
