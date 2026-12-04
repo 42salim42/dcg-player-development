@@ -565,6 +565,201 @@
 </div>
 
 <!-- Einde modal team wijzigen -->
+    <!-- Modal team verwijderen -->
+
+<div class="modal fade"
+     id="deleteTeamModal"
+     tabindex="-1"
+     aria-labelledby="deleteTeamModalLabel"
+     aria-hidden="true"
+     data-bs-theme="dark">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content"
+             style="background: #1e1e28;
+                    border: 1px solid #30303c;
+                    border-radius: 16px;">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title"
+                    id="deleteTeamModalLabel">
+
+                    <i class="bi bi-trash text-danger me-2"></i>
+
+                    Team verwijderen
+
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Sluiten">
+                </button>
+
+            </div>
+
+            <form id="deleteTeamForm">
+
+                <div class="modal-body">
+
+                    <div class="alert alert-danger">
+
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+
+                        <strong>Let op!</strong>
+
+                        <p class="mb-0 mt-2">
+                            Het verwijderen van een team kan
+                            niet ongedaan worden gemaakt.
+                        </p>
+
+                    </div>
+
+                    <div id="deleteTeamMessage"></div>
+
+                    <!-- Teamgegevens -->
+
+                    <div class="stat-card mb-3"
+                         style="background: #111117;">
+
+                        <h5 id="deleteTeamName">
+                            Teamnaam
+                        </h5>
+
+                        <div id="deleteTeamSeason"
+                             class="stat-label">
+
+                            Seizoen -
+
+                        </div>
+
+                        <hr>
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    mb-2">
+
+                            <span>Speelsters</span>
+
+                            <strong id="deletePlayerCount">
+                                -
+                            </strong>
+
+                        </div>
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    mb-2">
+
+                            <span>Evaluaties</span>
+
+                            <strong id="deleteEvaluationCount">
+                                -
+                            </strong>
+
+                        </div>
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    mb-2">
+
+                            <span>Criteria</span>
+
+                            <strong id="deleteCriteriaCount">
+                                -
+                            </strong>
+
+                        </div>
+
+                        <div class="d-flex
+                                    justify-content-between">
+
+                            <span>Ontwikkelblokken</span>
+
+                            <strong id="deleteBlockCount">
+                                -
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                    <!-- Veiligheidscontrole -->
+
+                    <div id="deleteSafetyMessage"
+                         class="alert alert-info">
+
+                        <i class="bi bi-shield-check me-2"></i>
+
+                        Veiligheidscontroles worden uitgevoerd.
+
+                    </div>
+
+                    <!-- Bevestiging teamnaam -->
+
+                    <div class="mb-3">
+
+                        <label for="deleteTeamConfirmation"
+                               class="form-label">
+
+                            Typ
+
+                            <strong id="deleteConfirmationName"
+                                    class="text-dcg">
+                                de teamnaam
+                            </strong>
+
+                            om het verwijderen te bevestigen.
+
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="deleteTeamConfirmation"
+                               placeholder="Voer de teamnaam in"
+                               maxlength="100"
+                               autocomplete="off"
+                               required
+                               disabled>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+
+                        Annuleren
+
+                    </button>
+
+                    <button type="submit"
+                            id="confirmDeleteTeamButton"
+                            class="btn btn-danger"
+                            disabled>
+
+                        <i class="bi bi-trash me-1"></i>
+
+                        Definitief verwijderen
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Einde modal team verwijderen -->
 
     <footer class="container text-center py-4">
 
