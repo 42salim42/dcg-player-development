@@ -934,15 +934,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
 
-// Sessie controleren
-const user = await requireAuth();
+        // Sessie controleren
+        const user = await requireAuth();
 
-if (!user) {
-    return;
-}
-
-initializeTeamForm(user);
+        if (!user) {
+            return;
         }
+
+        initializeTeamForm(user);
 
         // Uitlogknop activeren
         logoutButton.disabled = false;
