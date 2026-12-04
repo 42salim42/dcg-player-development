@@ -556,6 +556,178 @@ async function loadOpenGoals() {
     }
 
 }
+
+// Openstaande huiswerkopdrachten ophalen
+async function loadOpenHomework() {
+
+    const container = document.getElementById(
+        'openHomeworkContainer'
+    );
+
+    try {
+
+        const { data: homework, error } = await supabaseClient
+            .from('homework')
+            .select(`
+                id,
+                title,
+                category,
+                duration_minutes,
+                completed,
+                players (
+                    first_name,
+                    last_name,
+                    teams (
+                        name
+                    )
+                )
+            `)
+            .eq('completed', false)
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+        if (error) {
+            throw error;
+        }
+
+        container.replaceChildren();
+
+        // Controleren of er openstaande opdrachten bestaan
+        if (homework.length === 0) {
+
+            container.innerHTML = `
+                <div class="stat-card text-center py-4">
+
+                    <i class="bi bi-clipboard-list stat-icon"
+                       style="font-size: 40px;"></i>
+
+                    <h5 class="mt-3">
+                        Geen openstaande huiswerkopdrachten
+                    </h5>
+
+                    <p class="stat-label mb-3">
+                        Actieve huiswerkopdrachten verschijnen hier.
+                    </p>
+
+                    <a href="ontwikkeling.html"
+                       class="btn btn-dcg">
+
+                        <i class="bi bi-graph-up-arrow"></i>
+                        Naar ontwikkeling
+
+                    </a>
+
+                </div>
+            `;
+
+            return;
+
+        }
+
+        // Huiswerkopdrachten weergeven
+        const list = document.createElement('div');
+
+        list.className = 'd-flex flex-column gap-3';
+
+        homework.forEach(item => {
+
+            const playerName = [
+                item.players?.first_name,
+                item.players?.last_name
+            ].filter(Boolean).join(' ') || 'Onbekende speelster';
+
+            const teamName =
+                item.players?.teams?.name || '-';
+
+            const card = document.createElement('div');
+
+            card.className = 'stat-card';
+
+            card.innerHTML = `
+                <div class="d-flex align-items-center gap-3">
+
+                    <i class="bi bi-clipboard-list stat-icon"
+                       style="font-size: 30px;"></i>
+
+                    <div class="flex-grow-1">
+
+                        <div class="homework-title fw-bold"></div>
+
+                        <div class="homework-player stat-label"></div>
+
+                    </div>
+
+                </div>
+
+                <hr>
+
+                <div class="d-flex justify-content-between
+                            align-items-center flex-wrap gap-2">
+
+                    <div class="d-flex align-items-center
+                                flex-wrap gap-3">
+
+                        <span class="homework-category stat-label"></span>
+
+                        <span class="stat-label">
+
+                            <i class="bi bi-clock"></i>
+
+                            <span class="homework-duration"></span>
+
+                        </span>
+
+                    </div>
+
+                    <span class="badge text-bg-warning">
+                        Openstaand
+                    </span>
+
+                </div>
+            `;
+
+            card.querySelector('.homework-title').textContent =
+                item.title;
+
+            card.querySelector('.homework-player').textContent =
+                playerName + ' · ' + teamName;
+
+            card.querySelector('.homework-category').textContent =
+                item.category || 'Geen categorie';
+
+            card.querySelector('.homework-duration').textContent =
+                item.duration_minutes != null
+                    ? item.duration_minutes + ' min'
+                    : 'Geen trainingsduur';
+
+            list.appendChild(card);
+
+        });
+
+        container.appendChild(list);
+
+    } catch (error) {
+
+        console.error(
+            'Huiswerkopdrachten ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="stat-card text-center py-4">
+
+                <i class="bi bi-exclamation-circle text-danger"></i>
+
+                <p class="mt-2 mb-0">
+                    Huiswerkopdrachten konden niet worden opgehaald.
+                </p>
+
+            </div>
+        `;
+
+    }
+
+}
 // Dashboard initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -614,7 +786,8 @@ await Promise.all([
     loadDashboardStatistics(),
     loadDashboardTeams(),
     loadRecentEvaluations(),
-    loadOpenGoals()
+    loadOpenGoals(),
+    loadOpenHomework()
 ]);
 
     } catch (error) {
