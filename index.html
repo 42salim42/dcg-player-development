@@ -341,15 +341,17 @@
         Mijn teams
     </h3>
 
-    <button id="addTeamButton"
-            class="btn btn-dcg"
-            type="button"
-            disabled>
+<button id="addTeamButton"
+        class="btn btn-dcg"
+        type="button"
+        data-bs-toggle="modal"
+        data-bs-target="#addTeamModal">
 
-        <i class="bi bi-plus-lg"></i>
-        Nieuw team
+    <i class="bi bi-plus-lg"></i>
 
-    </button>
+    Nieuw team
+
+</button>
 
 </div>
 
@@ -600,7 +602,124 @@
 <!-- Einde openstaande huiswerkopdrachten -->
 
         </main>
+<!-- Modal nieuw team -->
 
+<div class="modal fade"
+     id="addTeamModal"
+     tabindex="-1"
+     aria-labelledby="addTeamModalLabel"
+     aria-hidden="true"
+     data-bs-theme="dark">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content"
+             style="background: #1e1e28;
+                    border: 1px solid #30303c;
+                    border-radius: 16px;">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title"
+                    id="addTeamModalLabel">
+
+                    <i class="bi bi-shield-plus text-dcg me-2"></i>
+
+                    Nieuw team
+
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Sluiten">
+                </button>
+
+            </div>
+
+            <form id="addTeamForm">
+
+                <div class="modal-body">
+
+                    <p class="stat-label mb-4">
+                        Maak een nieuw team aan om speelsters
+                        en hun ontwikkeling te beheren.
+                    </p>
+
+                    <div id="teamFormMessage"></div>
+
+                    <div class="mb-3">
+
+                        <label for="teamName"
+                               class="form-label">
+
+                            Teamnaam *
+
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="teamName"
+                               placeholder="Bijv. DCG MO13-1"
+                               maxlength="100"
+                               required>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label for="teamSeason"
+                               class="form-label">
+
+                            Seizoen *
+
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="teamSeason"
+                               placeholder="Bijv. 2026/2027"
+                               maxlength="9"
+                               pattern="[0-9]{4}/[0-9]{4}"
+                               title="Gebruik het formaat 2026/2027"
+                               required>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+
+                        Annuleren
+
+                    </button>
+
+                    <button type="submit"
+                            id="saveTeamButton"
+                            class="btn btn-dcg"
+                            disabled>
+
+                        <i class="bi bi-floppy me-1"></i>
+
+                        Team opslaan
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Einde modal nieuw team -->
         <footer>
             DCG Player Development &copy; 2026
             <br>
@@ -612,7 +731,8 @@
     <!-- JavaScript bestanden -->
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/supabase.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/app.js"></script>
