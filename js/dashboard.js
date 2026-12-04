@@ -170,12 +170,14 @@ async function loadDashboardTeams() {
 
                     </div>
 
-                    <button class="btn btn-dcg w-100 mt-3"
-                            type="button"
-                            disabled>
-                        Team bekijken
-                        <i class="bi bi-arrow-right"></i>
-                    </button>
+<a href="team.html?id=${encodeURIComponent(team.id)}"
+   class="btn btn-dcg w-100 mt-3">
+
+    Team bekijken
+
+    <i class="bi bi-arrow-right"></i>
+
+</a>
 
                 </div>
             `;
