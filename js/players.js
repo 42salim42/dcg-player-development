@@ -486,7 +486,7 @@ async function loadPlayers() {
 
         availablePlayers = data || [];
 
-        renderPlayers(availablePlayers);
+        applyPlayerFilters();
 
     } catch (error) {
 
@@ -526,11 +526,11 @@ function renderPlayers(players) {
                 </i>
 
                 <h5 class="mt-3">
-                    Nog geen speelsters
+                    Geen speelsters gevonden
                 </h5>
 
                 <p class="text-muted mb-0">
-                    Voeg je eerste speelster toe.
+                    Pas de filters aan of voeg een speelster toe.
                 </p>
 
             </div>
@@ -759,6 +759,114 @@ function renderPlayers(players) {
     container.appendChild(grid);
 
 }
+// Speelsters zoeken en filteren
+function applyPlayerFilters() {
+
+    const teamId =
+        document.getElementById('teamFilter').value;
+
+    const search =
+        document.getElementById('searchPlayer')
+            .value.trim().toLowerCase();
+
+    const position =
+        document.getElementById('positionFilter').value;
+
+    const status =
+        document.getElementById('statusFilter').value;
+
+    const filteredPlayers = availablePlayers.filter(player => {
+
+        const fullName = [
+            player.first_name,
+            player.last_name
+        ].filter(Boolean).join(' ').toLowerCase();
+
+        const matchesTeam =
+            !teamId || player.team_id === teamId;
+
+        const matchesSearch =
+            !search || fullName.includes(search);
+
+        const matchesPosition =
+            !position || player.position === position;
+
+        const matchesStatus =
+            !status ||
+            (status === 'active' && player.active === true) ||
+            (status === 'inactive' && player.active === false);
+
+        return (
+            matchesTeam &&
+            matchesSearch &&
+            matchesPosition &&
+            matchesStatus
+        );
+
+    });
+
+    renderPlayers(filteredPlayers);
+
+}
+
+
+// Filters initialiseren
+function initializePlayerFilters() {
+
+    const teamFilter =
+        document.getElementById('teamFilter');
+
+    const searchPlayer =
+        document.getElementById('searchPlayer');
+
+    const positionFilter =
+        document.getElementById('positionFilter');
+
+    const statusFilter =
+        document.getElementById('statusFilter');
+
+    const resetButton =
+        document.getElementById('resetFiltersButton');
+
+
+    // Velden activeren
+    searchPlayer.disabled = false;
+    positionFilter.disabled = false;
+    statusFilter.disabled = false;
+    resetButton.disabled = false;
+
+
+    // Direct filteren bij wijzigingen
+    teamFilter.addEventListener(
+        'change', applyPlayerFilters
+    );
+
+    searchPlayer.addEventListener(
+        'input', applyPlayerFilters
+    );
+
+    positionFilter.addEventListener(
+        'change', applyPlayerFilters
+    );
+
+    statusFilter.addEventListener(
+        'change', applyPlayerFilters
+    );
+
+
+    // Alle filters wissen
+    resetButton.addEventListener('click', () => {
+
+        teamFilter.value = '';
+        searchPlayer.value = '';
+        positionFilter.value = '';
+        statusFilter.value = '';
+
+        applyPlayerFilters();
+
+    });
+
+}
 // Speelsterspagina initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -778,6 +886,9 @@ initializePlayerForm();
 initializePlayerSave();
 
 await loadPlayerTeams(user);
+
+initializePlayerFilters();
+
 await loadPlayers();
 
     } catch (error) {
