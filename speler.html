@@ -346,6 +346,8 @@
                 <button id="editPlayerButton"
                         type="button"
                         class="btn btn-dcg w-100 mt-4"
+                        data-bs-toggle="modal"
+                        data-bs-target="#editPlayerModal"
                         disabled>
 
                     <i class="bi bi-pencil-square me-2"></i>
@@ -592,6 +594,48 @@
         </div>
 
     </main>
+
+    <!-- Wijzigingsformulier -->
+    <div class="modal fade" id="editPlayerModal" tabindex="-1" aria-labelledby="editPlayerModalTitle" aria-hidden="true" data-bs-theme="dark">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content" style="background:#1e1e28;color:#fff;border:1px solid #30303c;border-radius:16px;">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editPlayerModalTitle"><i class="bi bi-pencil-square text-dcg me-2"></i>Speelster wijzigen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+                </div>
+                <form id="editPlayerForm" class="d-flex flex-column overflow-hidden" style="min-height:0;">
+                    <div class="modal-body" style="overflow-y:auto;min-height:0;">
+                        <div class="d-flex align-items-center gap-3 mb-4">
+                            <div id="editPlayerInitials" class="profile-avatar">-</div>
+                            <div style="min-width:0;overflow-wrap:anywhere;"><div id="editPlayerName" class="fw-bold"></div><div id="editPlayerTeam" class="profile-label"></div></div>
+                        </div>
+                        <h6 class="text-dcg mb-3">Persoonlijke gegevens</h6>
+                        <div class="row g-3"><div class="col-12 col-sm-6"><label class="form-label" for="editPlayerFirstName">Voornaam *</label><input class="form-control" id="editPlayerFirstName" type="text" required maxlength="100"></div>
+<div class="col-12 col-sm-6"><label class="form-label" for="editPlayerLastName">Achternaam</label><input class="form-control" id="editPlayerLastName" type="text" maxlength="100"></div>
+<div class="col-12 col-sm-6"><label class="form-label" for="editPlayerBirthDate">Geboortedatum</label><input class="form-control" id="editPlayerBirthDate" type="date" ></div>
+<div class="col-12 col-sm-6"><label class="form-label" for="editPlayerShirtNumber">Rugnummer</label><input class="form-control" id="editPlayerShirtNumber" type="number" min="1" max="99" step="1"></div>
+</div>
+                        <hr class="my-4">
+                        <h6 class="text-dcg mb-3">Voetbalgegevens</h6>
+                        <div class="row g-3"><div class="col-12 col-sm-6"><label class="form-label" for="editPlayerPosition">Positie</label><select class="form-select" id="editPlayerPosition"><option value="">Niet ingevuld</option><option>Keeper</option><option>Verdediging</option><option>Middenveld</option><option>Aanval</option></select></div>
+<div class="col-12 col-sm-6"><label class="form-label" for="editPlayerPreferredFoot">Voorkeursbeen</label><select class="form-select" id="editPlayerPreferredFoot"><option value="">Niet ingevuld</option><option>Links</option><option>Rechts</option><option>Beide</option></select></div>
+<div class="col-12 "><label class="form-label" for="editPlayerRole">Spelersrol</label><select class="form-select" id="editPlayerRole"><option value="">Niet ingevuld</option><option>Basisspeelster</option><option>Wisselspeelster</option><option>Aanvoerder</option><option>Vice-aanvoerder</option></select></div>
+</div>
+                        <hr class="my-4">
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="editPlayerActive"><label class="form-check-label" for="editPlayerActive">Actieve speelster</label></div>
+                        <p class="profile-label mt-2">Een inactieve speelster behoudt haar volledige ontwikkelingsgeschiedenis.</p>
+                        <div class="p-3 rounded" style="background:#302332;"><i class="bi bi-shield-check text-dcg me-2"></i>Bestaande evaluaties, ontwikkeldoelen en huiswerkopdrachten blijven behouden.</div>
+                        <p class="profile-label mt-3 mb-0">Opslaan wordt in een volgende bouwstap geactiveerd.</p>
+                    </div>
+                    <div class="modal-footer flex-shrink-0">
+                        <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Annuleren</button>
+                        <button type="submit" id="saveEditedPlayerButton" class="btn btn-dcg" disabled><i class="bi bi-save me-2"></i>Wijzigingen opslaan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
 
 
     <footer class="text-center py-4"
