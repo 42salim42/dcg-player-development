@@ -302,6 +302,257 @@ async function loadTeamPlayers(teamId) {
 
 }
 
+// Formulier voor team wijzigen initialiseren
+function initializeEditTeamForm(user) {
+
+    const editButton =
+        document.getElementById('editTeamButton');
+
+    const form =
+        document.getElementById('editTeamForm');
+
+    const modalElement =
+        document.getElementById('editTeamModal');
+
+    const updateButton =
+        document.getElementById('updateTeamButton');
+
+    const messageContainer =
+        document.getElementById('editTeamMessage');
+
+    const nameInput =
+        document.getElementById('editTeamName');
+
+    const seasonInput =
+        document.getElementById('editTeamSeason');
+
+    const modal =
+        bootstrap.Modal.getOrCreateInstance(modalElement);
+
+    let saving = false;
+
+    // Melding binnen het formulier
+    function showEditMessage(message, type = 'danger') {
+
+        const alert = document.createElement('div');
+
+        alert.className = `alert alert-${type}`;
+
+        alert.textContent = message;
+
+        messageContainer.replaceChildren(alert);
+
+    }
+
+    // Knop Team wijzigen activeren
+    editButton.disabled = false;
+
+    editButton.addEventListener('click', () => {
+
+        if (!currentTeam || saving) {
+            return;
+        }
+
+        messageContainer.replaceChildren();
+
+        nameInput.value = currentTeam.name;
+
+        seasonInput.value = currentTeam.season || '';
+
+        updateButton.disabled = false;
+
+        modal.show();
+
+    });
+
+    // Cursor in teamnaam plaatsen
+    modalElement.addEventListener('shown.bs.modal', () => {
+
+        nameInput.focus();
+
+    });
+
+    // Voorkomen dat formulier sluit tijdens opslaan
+    modalElement.addEventListener('hide.bs.modal', event => {
+
+        if (saving) {
+            event.preventDefault();
+        }
+
+    });
+
+    // Wijzigingen opslaan
+    form.addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+        if (saving || !currentTeam) {
+            return;
+        }
+
+        messageContainer.replaceChildren();
+
+        const name = nameInput.value.trim();
+
+        const season = seasonInput.value.trim();
+
+        // Verplichte velden controleren
+        if (!name || !season) {
+
+            showEditMessage(
+                'Vul alle verplichte velden in.'
+            );
+
+            return;
+
+        }
+
+        // Seizoenformaat controleren
+        if (!/^\d{4}\/\d{4}$/.test(season)) {
+
+            showEditMessage(
+                'Gebruik het seizoenformaat 2026/2027.'
+            );
+
+            return;
+
+        }
+
+        const [startYear, endYear] =
+            season.split('/').map(Number);
+
+        if (endYear !== startYear + 1) {
+
+            showEditMessage(
+                'Het eindjaar moet één jaar na het startjaar liggen.'
+            );
+
+            return;
+
+        }
+
+        // Controleren of gegevens zijn gewijzigd
+        if (
+            name === currentTeam.name &&
+            season === currentTeam.season
+        ) {
+
+            showEditMessage(
+                'Er zijn geen wijzigingen aangebracht.',
+                'info'
+            );
+
+            return;
+
+        }
+
+        saving = true;
+
+        updateButton.disabled = true;
+
+        updateButton.innerHTML = `
+            <span class="spinner-border
+                         spinner-border-sm me-2"></span>
+            Opslaan...
+        `;
+
+        try {
+
+            // Controleren op dubbele teams
+            const { data: existingTeams, error: checkError } =
+                await supabaseClient
+                    .from('teams')
+                    .select('id, name')
+                    .eq('trainer_id', user.id)
+                    .eq('season', season)
+                    .neq('id', currentTeam.id);
+
+            if (checkError) {
+                throw checkError;
+            }
+
+            const duplicate = existingTeams.some(team =>
+                team.name.trim().toLowerCase() ===
+                name.toLowerCase()
+            );
+
+            if (duplicate) {
+
+                showEditMessage(
+                    'Dit team bestaat al voor dit seizoen.',
+                    'warning'
+                );
+
+                return;
+
+            }
+
+            // Team wijzigen in Supabase
+            const { data: updatedTeam, error } =
+                await supabaseClient
+                    .from('teams')
+                    .update({
+                        name: name,
+                        season: season
+                    })
+                    .eq('id', currentTeam.id)
+                    .eq('trainer_id', user.id)
+                    .select('id, name, season, trainer_id')
+                    .single();
+
+            if (error) {
+                throw error;
+            }
+
+            // Actuele teamgegevens bijwerken
+            currentTeam = updatedTeam;
+
+            document.getElementById('teamName').textContent =
+                updatedTeam.name;
+
+            document.getElementById('teamSeason').textContent =
+                'Seizoen ' + updatedTeam.season;
+
+            document.title =
+                updatedTeam.name + ' | DCG Player Development';
+
+            // Formulier sluiten
+            saving = false;
+
+            modal.hide();
+
+            showMessage(
+                'De teamgegevens zijn succesvol gewijzigd.',
+                'success'
+            );
+
+        } catch (error) {
+
+            console.error(
+                'Team wijzigen mislukt:',
+                error
+            );
+
+            showEditMessage(
+                'De wijzigingen konden niet worden opgeslagen.'
+            );
+
+        } finally {
+
+            saving = false;
+
+            updateButton.disabled = false;
+
+            updateButton.innerHTML = `
+                <i class="bi bi-floppy me-1"></i>
+                Wijzigingen opslaan
+            `;
+
+        }
+
+    });
+
+}
 // Teamdetailpagina initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -329,6 +580,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Eerst team en toegangsrechten controleren
         await loadTeamDetails(teamId, user);
+
+        initializeEditTeamForm(user);
 
         // Daarna teamgegevens ophalen
         await Promise.all([
