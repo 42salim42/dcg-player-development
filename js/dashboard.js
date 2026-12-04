@@ -728,6 +728,204 @@ async function loadOpenHomework() {
     }
 
 }
+// Formulier voor nieuw team initialiseren
+function initializeTeamForm(user) {
+
+    const form = document.getElementById('addTeamForm');
+
+    const modalElement = document.getElementById('addTeamModal');
+
+    const saveButton = document.getElementById('saveTeamButton');
+
+    const messageContainer = document.getElementById('teamFormMessage');
+
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+    // Melding binnen het formulier weergeven
+    function showTeamMessage(message, type = 'danger') {
+
+        const alert = document.createElement('div');
+
+        alert.className = `alert alert-${type}`;
+
+        alert.textContent = message;
+
+        messageContainer.replaceChildren(alert);
+
+    }
+
+    // Formulier voorbereiden bij openen
+    modalElement.addEventListener('show.bs.modal', () => {
+
+        form.reset();
+
+        messageContainer.replaceChildren();
+
+        const now = new Date();
+
+        const year = now.getMonth() >= 6
+            ? now.getFullYear()
+            : now.getFullYear() - 1;
+
+        document.getElementById('teamSeason').value =
+            `${year}/${year + 1}`;
+
+        saveButton.disabled = false;
+
+    });
+
+    // Cursor automatisch in teamnaam plaatsen
+    modalElement.addEventListener('shown.bs.modal', () => {
+
+        document.getElementById('teamName').focus();
+
+    });
+
+    // Team opslaan
+    form.addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+        messageContainer.replaceChildren();
+
+        const name = document.getElementById('teamName')
+            .value.trim();
+
+        const season = document.getElementById('teamSeason')
+            .value.trim();
+
+        // Verplichte velden controleren
+        if (!name || !season) {
+
+            showTeamMessage('Vul alle verplichte velden in.');
+
+            return;
+
+        }
+
+        // Seizoen controleren
+        if (!/^\d{4}\/\d{4}$/.test(season)) {
+
+            showTeamMessage(
+                'Gebruik het seizoenformaat 2026/2027.'
+            );
+
+            return;
+
+        }
+
+        const [startYear, endYear] =
+            season.split('/').map(Number);
+
+        if (endYear !== startYear + 1) {
+
+            showTeamMessage(
+                'Het eindjaar moet één jaar na het startjaar liggen.'
+            );
+
+            return;
+
+        }
+
+        saveButton.disabled = true;
+
+        saveButton.innerHTML = `
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Opslaan...
+        `;
+
+        try {
+
+            // Controleren op bestaande teams
+            const { data: existingTeams, error: checkError } =
+                await supabaseClient
+                    .from('teams')
+                    .select('id, name')
+                    .eq('trainer_id', user.id)
+                    .eq('season', season);
+
+            if (checkError) {
+
+                throw checkError;
+
+            }
+
+            const duplicate = existingTeams.some(team =>
+                team.name.trim().toLowerCase() ===
+                name.toLowerCase()
+            );
+
+            if (duplicate) {
+
+                showTeamMessage(
+                    'Dit team bestaat al voor dit seizoen.',
+                    'warning'
+                );
+
+                return;
+
+            }
+
+            // Nieuw team opslaan
+            const { error } = await supabaseClient
+                .from('teams')
+                .insert({
+
+                    trainer_id: user.id,
+
+                    name: name,
+
+                    season: season
+
+                });
+
+            if (error) {
+
+                throw error;
+
+            }
+
+            // Formulier sluiten
+            modal.hide();
+
+            form.reset();
+
+            // Dashboard vernieuwen
+            await Promise.all([
+
+                loadDashboardTeams(),
+
+                loadDashboardStatistics()
+
+            ]);
+
+            showMessage(
+                `Team ${name} is succesvol aangemaakt.`,
+                'success'
+            );
+
+        } catch (error) {
+
+            console.error('Team opslaan mislukt:', error);
+
+            showTeamMessage(
+                'Het team kon niet worden opgeslagen. Probeer het opnieuw.'
+            );
+
+        } finally {
+
+            saveButton.disabled = false;
+
+            saveButton.innerHTML = `
+                <i class="bi bi-floppy me-1"></i>
+                Team opslaan
+            `;
+
+        }
+
+    });
+
+}
 // Dashboard initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -741,6 +939,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (!user) {
             return;
+            initializeTeamForm(user);
         }
 
         // Uitlogknop activeren
