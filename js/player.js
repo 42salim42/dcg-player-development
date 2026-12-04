@@ -1036,6 +1036,38 @@ function renderPlayerHomework(homework) {
 
 }
 
+// Wijzigingsformulier initialiseren (nog zonder database-update)
+function initializeEditPlayerForm() {
+    const modal = document.getElementById('editPlayerModal');
+    const form = document.getElementById('editPlayerForm');
+    const button = document.getElementById('editPlayerButton');
+    form.addEventListener('submit', event => event.preventDefault());
+    modal.addEventListener('show.bs.modal', event => {
+        if (!currentPlayer) { event.preventDefault(); return; }
+        form.reset();
+        const player = currentPlayer;
+        const values = {
+            FirstName: player.first_name,
+            LastName: player.last_name,
+            BirthDate: player.birth_date,
+            ShirtNumber: player.shirt_number,
+            Position: player.position,
+            PreferredFoot: player.preferred_foot,
+            Role: player.player_role
+        };
+        for (const [key, value] of Object.entries(values)) {
+            document.getElementById('editPlayer' + key).value = value ?? '';
+        }
+        document.getElementById('editPlayerActive').checked = player.active === true;
+        document.getElementById('editPlayerName').textContent = [player.first_name, player.last_name].filter(Boolean).join(' ');
+        document.getElementById('editPlayerInitials').textContent = ((player.first_name?.charAt(0) || '') + (player.last_name?.charAt(0) || '')).toUpperCase();
+        document.getElementById('editPlayerTeam').textContent = [player.teams?.name, player.teams?.season].filter(Boolean).join(' · ') || '-';
+        const now = new Date();
+        document.getElementById('editPlayerBirthDate').max = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    });
+    button.disabled = false;
+}
+
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
@@ -1104,6 +1136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Profiel vullen
         renderPlayerProfile(currentPlayer);
+        initializeEditPlayerForm();
 
 
         // Laadscherm verbergen
