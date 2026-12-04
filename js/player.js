@@ -175,6 +175,119 @@ document.getElementById('profileAge')
 }
 
 
+// Aantal records per speelster ophalen
+async function getPlayerRecordCount(
+    table,
+    playerId,
+    statuses = null
+) {
+
+    let query = supabaseClient
+        .from(table)
+        .select('id', {
+            count: 'exact',
+            head: true
+        })
+        .eq('player_id', playerId);
+
+    if (statuses !== null) {
+
+        query = query.in('status', statuses);
+
+    }
+
+    const { count, error } = await query;
+
+    if (error) {
+        throw error;
+    }
+
+    return count ?? 0;
+
+}
+
+
+// Statistieken van de speelster ophalen
+async function loadPlayerStatistics(playerId) {
+
+    try {
+
+        const [
+            evaluationCount,
+            openGoalsCount,
+            completedGoalsCount,
+            homeworkCount
+        ] = await Promise.all([
+
+            getPlayerRecordCount(
+                'evaluations',
+                playerId
+            ),
+
+            getPlayerRecordCount(
+                'development_goals',
+                playerId,
+                ['open', 'in_progress']
+            ),
+
+            getPlayerRecordCount(
+                'development_goals',
+                playerId,
+                ['completed']
+            ),
+
+            getPlayerRecordCount(
+                'homework',
+                playerId
+            )
+
+        ]);
+
+
+        // Statistiekkaarten vullen
+        document.getElementById('evaluationCount')
+            .textContent = evaluationCount;
+
+        document.getElementById('openGoalsCount')
+            .textContent = openGoalsCount;
+
+        document.getElementById('completedGoalsCount')
+            .textContent = completedGoalsCount;
+
+        document.getElementById('homeworkCount')
+            .textContent = homeworkCount;
+
+
+    } catch (error) {
+
+        console.error(
+            'Spelersstatistieken ophalen mislukt:',
+            error
+        );
+
+        const statisticIds = [
+            'evaluationCount',
+            'openGoalsCount',
+            'completedGoalsCount',
+            'homeworkCount'
+        ];
+
+        statisticIds.forEach(id => {
+
+            document.getElementById(id)
+                .textContent = '-';
+
+        });
+
+        showMessage(
+            'De spelersstatistieken konden niet worden opgehaald.',
+            'warning'
+        );
+
+    }
+
+}
+
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
@@ -253,6 +366,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Profiel zichtbaar maken
         document.getElementById('playerContent')
             .hidden = false;
+        // Statistieken ophalen
+        await loadPlayerStatistics(playerId);
 
 
     } catch (error) {
