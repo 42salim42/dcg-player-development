@@ -288,6 +288,210 @@ async function loadPlayerStatistics(playerId) {
 
 }
 
+// Recente evaluaties ophalen
+async function loadPlayerEvaluations(playerId) {
+
+    const container = document.getElementById(
+        'playerEvaluationsContainer'
+    );
+
+    container.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-dcg"
+                 role="status"></div>
+            <p class="mt-3 mb-0">
+                Evaluaties worden opgehaald...
+            </p>
+        </div>
+    `;
+
+    try {
+
+        const { data, error } = await supabaseClient
+            .from('evaluations')
+            .select(`
+                id,
+                evaluation_date,
+                strengths,
+                improvement_points,
+                development_blocks (
+                    name
+                )
+            `)
+            .eq('player_id', playerId)
+            .order('evaluation_date', {
+                ascending: false
+            })
+            .order('created_at', {
+                ascending: false
+            })
+            .limit(5);
+
+        if (error) {
+            throw error;
+        }
+
+        renderPlayerEvaluations(data || []);
+
+    } catch (error) {
+
+        console.error(
+            'Evaluaties ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="alert alert-warning mb-0">
+                De evaluaties konden niet worden opgehaald.
+            </div>
+        `;
+
+    }
+
+}
+
+
+// Evaluaties weergeven
+function renderPlayerEvaluations(evaluations) {
+
+    const container = document.getElementById(
+        'playerEvaluationsContainer'
+    );
+
+    container.replaceChildren();
+
+
+    // Geen evaluaties beschikbaar
+    if (evaluations.length === 0) {
+
+        container.innerHTML = `
+            <div class="empty-state">
+
+                <i class="bi bi-clipboard-data"></i>
+
+                <h6 class="text-white">
+                    Nog geen evaluaties
+                </h6>
+
+                <p class="mb-0">
+                    Voor deze speelster zijn nog geen
+                    evaluaties geregistreerd.
+                </p>
+
+            </div>
+        `;
+
+        return;
+
+    }
+
+
+    // Evaluaties doorlopen
+    evaluations.forEach((evaluation, index) => {
+
+        const card = document.createElement('div');
+
+        card.className = 'py-3';
+
+        if (index > 0) {
+
+            card.style.borderTop =
+                '1px solid #30303c';
+
+        }
+
+        card.innerHTML = `
+
+            <div class="d-flex align-items-center gap-3">
+
+                <div style="
+                    background: #442039;
+                    color: #ec4899;
+                    width: 45px;
+                    height: 45px;
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                ">
+
+                    <i class="bi bi-clipboard-check fs-4"></i>
+
+                </div>
+
+                <div class="flex-grow-1">
+
+                    <h6 class="evaluation-title mb-1"></h6>
+
+                    <small class="evaluation-block"
+                           style="color: #a1a1b0;">
+                    </small>
+
+                </div>
+
+            </div>
+
+            <div class="mt-3">
+
+                <div class="profile-label">
+                    Sterke punten
+                </div>
+
+                <p class="evaluation-strengths"
+                   style="white-space: pre-wrap; overflow-wrap: anywhere;">
+                </p>
+
+                <div class="profile-label">
+                    Verbeterpunten
+                </div>
+
+                <p class="evaluation-improvements mb-0"
+                   style="white-space: pre-wrap; overflow-wrap: anywhere;">
+                </p>
+
+            </div>
+
+        `;
+
+
+        // Evaluatiedatum
+        const date = evaluation.evaluation_date
+            ? evaluation.evaluation_date
+                .split('-').reverse().join('-')
+            : '-';
+
+        card.querySelector('.evaluation-title')
+            .textContent = `Evaluatie ${date}`;
+
+
+        // Ontwikkelblok
+        card.querySelector('.evaluation-block')
+            .textContent =
+                evaluation.development_blocks?.name
+                || 'Geen ontwikkelblok';
+
+
+        // Sterke punten
+        card.querySelector('.evaluation-strengths')
+            .textContent =
+                evaluation.strengths
+                || 'Niet ingevuld';
+
+
+        // Verbeterpunten
+        card.querySelector('.evaluation-improvements')
+            .textContent =
+                evaluation.improvement_points
+                || 'Niet ingevuld';
+
+
+        container.appendChild(card);
+
+    });
+
+}
+
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
@@ -366,8 +570,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Profiel zichtbaar maken
         document.getElementById('playerContent')
             .hidden = false;
-        // Statistieken ophalen
-        await loadPlayerStatistics(playerId);
+// Statistieken en evaluaties ophalen
+await Promise.all([
+
+    loadPlayerStatistics(playerId),
+
+    loadPlayerEvaluations(playerId)
+
+]);
 
 
     } catch (error) {
