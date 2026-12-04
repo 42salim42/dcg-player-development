@@ -11,6 +11,7 @@
           rel="stylesheet">
 
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body style="visibility: hidden;">
@@ -48,10 +49,16 @@
             </div>
 
             <button id="addPlayerButton"
-                    class="btn btn-dcg"
-                    disabled>
-                + Speelster toevoegen
-            </button>
+        type="button"
+        class="btn btn-dcg"
+        data-bs-toggle="modal"
+        data-bs-target="#addPlayerModal">
+
+    <i class="bi bi-person-plus me-1"></i>
+
+    Speelster toevoegen
+
+</button>
 
         </div>
 
