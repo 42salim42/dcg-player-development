@@ -492,6 +492,255 @@ function renderPlayerEvaluations(evaluations) {
 
 }
 
+
+// Ontwikkeldoelen ophalen
+async function loadPlayerGoals(playerId) {
+
+    const container = document.getElementById(
+        'playerGoalsContainer'
+    );
+
+    container.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-dcg"
+                 role="status"></div>
+            <p class="mt-3 mb-0">
+                Ontwikkeldoelen worden opgehaald...
+            </p>
+        </div>
+    `;
+
+    try {
+
+        const { data, error } = await supabaseClient
+            .from('development_goals')
+            .select(`
+                id,
+                title,
+                description,
+                target_date,
+                status,
+                created_at
+            `)
+            .eq('player_id', playerId)
+            .order('created_at', {
+                ascending: false
+            });
+
+        if (error) {
+            throw error;
+        }
+
+        renderPlayerGoals(data || []);
+
+    } catch (error) {
+
+        console.error(
+            'Ontwikkeldoelen ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="alert alert-warning mb-0">
+                De ontwikkeldoelen konden niet
+                worden opgehaald.
+            </div>
+        `;
+
+    }
+
+}
+
+
+// Ontwikkeldoelen weergeven
+function renderPlayerGoals(goals) {
+
+    const container = document.getElementById(
+        'playerGoalsContainer'
+    );
+
+    container.replaceChildren();
+
+
+    // Geen ontwikkeldoelen beschikbaar
+    if (goals.length === 0) {
+
+        container.innerHTML = `
+            <div class="empty-state">
+
+                <i class="bi bi-bullseye"></i>
+
+                <h6 class="text-white">
+                    Nog geen ontwikkeldoelen
+                </h6>
+
+                <p class="mb-0">
+                    Voor deze speelster zijn nog geen
+                    ontwikkeldoelen geregistreerd.
+                </p>
+
+            </div>
+        `;
+
+        return;
+
+    }
+
+
+    // Statusvolgorde
+    const statusOrder = {
+        open: 0,
+        in_progress: 1,
+        completed: 2
+    };
+
+
+    // Statusnamen en kleuren
+    const statusConfig = {
+
+        open: {
+            label: 'Open',
+            color: '#fbbf24'
+        },
+
+        in_progress: {
+            label: 'In behandeling',
+            color: '#60a5fa'
+        },
+
+        completed: {
+            label: 'Afgerond',
+            color: '#86efac'
+        }
+
+    };
+
+
+    // Openstaande doelen boven afgeronde doelen
+    const sortedGoals = [...goals].sort((a, b) => {
+
+        return (
+            (statusOrder[a.status] ?? 99) -
+            (statusOrder[b.status] ?? 99)
+        );
+
+    });
+
+
+    // Ontwikkeldoelen doorlopen
+    sortedGoals.forEach((goal, index) => {
+
+        const card = document.createElement('div');
+
+        card.className = 'py-3';
+
+        if (index > 0) {
+
+            card.style.borderTop =
+                '1px solid #30303c';
+
+        }
+
+        card.innerHTML = `
+
+            <div class="d-flex align-items-start gap-3">
+
+                <div style="
+                    background: #442039;
+                    color: #ec4899;
+                    width: 45px;
+                    height: 45px;
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                ">
+
+                    <i class="bi bi-bullseye fs-4"></i>
+
+                </div>
+
+                <div class="flex-grow-1"
+                     style="min-width: 0;">
+
+                    <h6 class="goal-title mb-2"
+                        style="overflow-wrap: anywhere;">
+                    </h6>
+
+                    <small class="goal-status">
+                    </small>
+
+                </div>
+
+            </div>
+
+            <p class="goal-description mt-3 mb-3"
+               style="
+                   white-space: pre-wrap;
+                   overflow-wrap: anywhere;
+               ">
+            </p>
+
+            <div style="
+                color: #a1a1b0;
+                font-size: 13px;
+            ">
+
+                <i class="bi bi-calendar3 me-2"></i>
+
+                <span class="goal-date"></span>
+
+            </div>
+
+        `;
+
+
+        // Titel
+        card.querySelector('.goal-title')
+            .textContent = goal.title;
+
+
+        // Omschrijving
+        card.querySelector('.goal-description')
+            .textContent =
+                goal.description || 'Geen omschrijving';
+
+
+        // Status
+        const status = statusConfig[goal.status] || {
+            label: 'Onbekend',
+            color: '#a1a1b0'
+        };
+
+        const statusElement =
+            card.querySelector('.goal-status');
+
+        statusElement.textContent =
+            '● ' + status.label;
+
+        statusElement.style.color =
+            status.color;
+
+
+        // Streefdatum
+        const targetDate = goal.target_date
+            ? goal.target_date
+                .split('-').reverse().join('-')
+            : null;
+
+        card.querySelector('.goal-date')
+            .textContent = targetDate
+                ? `Streefdatum: ${targetDate}`
+                : 'Geen streefdatum';
+
+
+        container.appendChild(card);
+
+    });
+
+}
+
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
@@ -570,12 +819,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Profiel zichtbaar maken
         document.getElementById('playerContent')
             .hidden = false;
-// Statistieken en evaluaties ophalen
+// Statistieken, evaluaties en doelen ophalen
 await Promise.all([
 
     loadPlayerStatistics(playerId),
 
-    loadPlayerEvaluations(playerId)
+    loadPlayerEvaluations(playerId),
+
+    loadPlayerGoals(playerId)
 
 ]);
 
