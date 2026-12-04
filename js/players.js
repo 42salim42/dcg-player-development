@@ -679,11 +679,10 @@ function renderPlayers(players) {
 
                 </div>
 
-                <button type="button"
-<a class="btn btn-dcg w-100 mt-4 player-profile-link">
-    Profiel bekijken
-    <i class="bi bi-arrow-right ms-1"></i>
-</a>
+                <a class="btn btn-dcg w-100 mt-4 player-profile-link">
+                    Profiel bekijken
+                    <i class="bi bi-arrow-right ms-1"></i>
+                </a>
 
             </div>
         `;
@@ -747,25 +746,16 @@ function renderPlayers(players) {
             .textContent =
                 player.development_goals?.[0]?.count ?? 0;
 
-// Profielknop koppelen aan de speelster
-const profileLink = column.querySelector(
-    '.player-profile-link'
-);
+        // Profielknop koppelen aan de speelster
+        const profileLink = column.querySelector('.player-profile-link');
+        profileLink.href = 'speler.html?id=' + encodeURIComponent(player.id);
 
-profileLink.disabled = false;
-
-profileLink.addEventListener('click', (event) => {
-
-    event.preventDefault();
-
-    window.location.href =
-        'speler.html?id=' + encodeURIComponent(player.id);
-
-});
+        grid.appendChild(column);
+    });
 
     container.appendChild(grid);
-
 }
+
 // Speelsters zoeken en filteren
 function applyPlayerFilters() {
 
