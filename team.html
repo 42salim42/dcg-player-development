@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Teambeheer | DCG Player Development</title>
+
+    <link rel="icon" href="assets/logo.png">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+
+        body {
+            background: #111117;
+            color: #ffffff;
+        }
+
+        .navbar {
+            background: #191920;
+            border-bottom: 2px solid #ec4899;
+        }
+
+        .brand-logo {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+        }
+
+        .stat-card {
+            background: #1e1e28;
+            border: 1px solid #30303c;
+            border-radius: 16px;
+            padding: 20px;
+            height: 100%;
+        }
+
+        .stat-icon {
+            color: #ec4899;
+            font-size: 26px;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .stat-label {
+            color: #a1a1b0;
+            font-size: 13px;
+        }
+
+        .section-title {
+            font-size: 19px;
+            font-weight: bold;
+            margin: 30px 0 18px;
+        }
+
+        .menu-card {
+            display: block;
+            background: #1e1e28;
+            border: 1px solid #30303c;
+            border-radius: 16px;
+            padding: 22px;
+            color: #ffffff;
+            text-decoration: none;
+            height: 100%;
+            transition: 0.2s;
+        }
+
+        .menu-card:hover {
+            border-color: #ec4899;
+            color: #ffffff;
+        }
+
+        .menu-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .team-icon {
+            font-size: 48px;
+            color: #ec4899;
+        }
+
+        .back-link {
+            color: #ec4899;
+            text-decoration: none;
+        }
+
+        .back-link:hover {
+            color: #f472b6;
+        }
+
+        .footer-text {
+            color: #a1a1b0;
+            font-size: 12px;
+        }
+
+    </style>
+
+</head>
+
+<body style="visibility: hidden;">
+
+    <!-- Navigatie -->
+
+    <nav class="navbar py-3">
+
+        <div class="container">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <img src="assets/logo.png"
+                     class="brand-logo"
+                     alt="DCG logo">
+
+                <div>
+
+                    <div class="fw-bold">
+                        DCG Player Development
+                    </div>
+
+                    <div class="text-dcg"
+                         style="font-size: 11px;
+                                letter-spacing: 2px;">
+
+                        SPELERSVOLGSYSTEEM
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+    <!-- Hoofdinhoud -->
+
+    <main class="container py-4">
+
+        <a href="index.html"
+           class="back-link">
+
+            <i class="bi bi-arrow-left me-2"></i>
+
+            Terug naar dashboard
+
+        </a>
+
+        <div id="messageContainer"
+             class="mt-3"></div>
+
+        <!-- Teamgegevens -->
+
+        <div class="stat-card mt-4">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <i class="bi bi-shield-fill team-icon"></i>
+
+                <div>
+
+                    <h2 id="teamName"
+                        class="mb-1">
+
+                        Teamgegevens
+
+                    </h2>
+
+                    <div id="teamSeason"
+                         class="stat-label">
+
+                        Seizoen -
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+
+                <button id="editTeamButton"
+                        class="btn btn-outline-light"
+                        type="button"
+                        disabled>
+
+                    <i class="bi bi-pencil me-1"></i>
+
+                    Team wijzigen
+
+                </button>
+
+                <button id="deleteTeamButton"
+                        class="btn btn-outline-danger"
+                        type="button"
+                        disabled>
+
+                    <i class="bi bi-trash me-1"></i>
+
+                    Verwijderen
+
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- Teamstatistieken -->
+
+        <div class="row g-3 mt-2">
+
+            <div class="col-6 col-lg-3">
+
+                <div class="stat-card">
+
+                    <i class="bi bi-people-fill stat-icon"></i>
+
+                    <div id="playerCount"
+                         class="stat-number">
+
+                        -
+
+                    </div>
+
+                    <div class="stat-label">
+                        Speelsters
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-6 col-lg-3">
+
+                <div class="stat-card">
+
+                    <i class="bi bi-clipboard-check stat-icon"></i>
+
+                    <div id="evaluationCount"
+                         class="stat-number">
+
+                        -
+
+                    </div>
+
+                    <div class="stat-label">
+                        Evaluaties
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-6 col-lg-3">
+
+                <div class="stat-card">
+
+                    <i class="bi bi-list-check stat-icon"></i>
+
+                    <div id="criteriaCount"
+                         class="stat-number">
+
+                        -
+
+                    </div>
+
+                    <div class="stat-label">
+                        Criteria
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-6 col-lg-3">
+
+                <div class="stat-card">
+
+                    <i class="bi bi-calendar3 stat-icon"></i>
+
+                    <div id="blockCount"
+                         class="stat-number">
+
+                        -
+
+                    </div>
+
+                    <div class="stat-label">
+                        Ontwikkelblokken
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Teambeheer menu -->
+
+        <h3 class="section-title">
+            Teambeheer
+        </h3>
+
+        <div class="row g-3">
+
+            <div class="col-6 col-lg-3">
+
+                <a id="managePlayersLink"
+                   href="spelers.html"
+                   class="menu-card">
+
+                    <i class="bi bi-people stat-icon"></i>
+
+                    <div class="fw-bold mt-2">
+                        Speelsters beheren
+                    </div>
+
+                    <div class="stat-label mt-2">
+                        Beheer spelersprofielen.
+                    </div>
+
+                </a>
+
+            </div>
+
+            <div class="col-6 col-lg-3">
+
+                <div class="menu-card menu-disabled">
+
+                    <i class="bi bi-list-check stat-icon"></i>
+
+                    <div class="fw-bold mt-2">
+                        Criteria beheren
+                    </div>
+
+                    <div class="stat-label mt-2">
+                        Beheer evaluatiecriteria.
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-6 col-lg-3">
+
+                <div class="menu-card menu-disabled">
+
+                    <i class="bi bi-calendar3 stat-icon"></i>
+
+                    <div class="fw-bold mt-2">
+                        Ontwikkelblokken
+                    </div>
+
+                    <div class="stat-label mt-2">
+                        Beheer ontwikkelperiodes.
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-6 col-lg-3">
+
+                <a id="manageEvaluationsLink"
+                   href="evaluatie.html"
+                   class="menu-card">
+
+                    <i class="bi bi-clipboard-check stat-icon"></i>
+
+                    <div class="fw-bold mt-2">
+                        Evaluaties
+                    </div>
+
+                    <div class="stat-label mt-2">
+                        Beoordeel speelsters.
+                    </div>
+
+                </a>
+
+            </div>
+
+        </div>
+
+        <!-- Speelstersoverzicht -->
+
+        <div class="d-flex justify-content-between
+                    align-items-center flex-wrap gap-2
+                    mt-4 mb-3">
+
+            <h3 class="section-title m-0">
+                Speelsters
+            </h3>
+
+            <button id="addPlayerButton"
+                    class="btn btn-dcg"
+                    type="button"
+                    disabled>
+
+                <i class="bi bi-plus-lg"></i>
+
+                Speelster toevoegen
+
+            </button>
+
+        </div>
+
+        <div id="teamPlayersContainer">
+
+            <div class="stat-card text-center py-4">
+
+                <div class="spinner-border text-dcg"
+                     role="status">
+
+                    <span class="visually-hidden">
+                        Laden...
+                    </span>
+
+                </div>
+
+                <p class="stat-label mt-3 mb-0">
+                    Speelsters worden opgehaald...
+                </p>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <footer class="container text-center py-4">
+
+        <div class="footer-text">
+
+            DCG Player Development | Versie 1.0.0
+
+        </div>
+
+    </footer>
+
+    <!-- JavaScript -->
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script src="js/supabase.js"></script>
+
+    <script src="js/auth.js"></script>
+
+    <script src="js/app.js"></script>
+
+    <script src="js/protect.js"></script>
+
+</body>
+
+</html>
