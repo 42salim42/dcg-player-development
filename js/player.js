@@ -741,6 +741,301 @@ function renderPlayerGoals(goals) {
 
 }
 
+// Huiswerkopdrachten ophalen
+async function loadPlayerHomework(playerId) {
+
+    const container = document.getElementById(
+        'playerHomeworkContainer'
+    );
+
+    container.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-dcg"
+                 role="status"></div>
+            <p class="mt-3 mb-0">
+                Huiswerkopdrachten worden opgehaald...
+            </p>
+        </div>
+    `;
+
+    try {
+
+        const { data, error } = await supabaseClient
+            .from('homework')
+            .select(`
+                id,
+                title,
+                category,
+                equipment,
+                instructions,
+                duration_minutes,
+                coaching_tip,
+                completed,
+                created_at
+            `)
+            .eq('player_id', playerId)
+            .order('completed', {
+                ascending: true
+            })
+            .order('created_at', {
+                ascending: false
+            });
+
+        if (error) {
+            throw error;
+        }
+
+        renderPlayerHomework(data || []);
+
+    } catch (error) {
+
+        console.error(
+            'Huiswerkopdrachten ophalen mislukt:',
+            error
+        );
+
+        container.innerHTML = `
+            <div class="alert alert-warning mb-0">
+                De huiswerkopdrachten konden niet
+                worden opgehaald.
+            </div>
+        `;
+
+    }
+
+}
+
+
+// Huiswerkopdrachten weergeven
+function renderPlayerHomework(homework) {
+
+    const container = document.getElementById(
+        'playerHomeworkContainer'
+    );
+
+    container.replaceChildren();
+
+
+    // Geen huiswerkopdrachten beschikbaar
+    if (homework.length === 0) {
+
+        container.innerHTML = `
+            <div class="empty-state">
+
+                <i class="bi bi-journal-check"></i>
+
+                <h6 class="text-white">
+                    Nog geen huiswerkopdrachten
+                </h6>
+
+                <p class="mb-0">
+                    Voor deze speelster zijn nog geen
+                    huiswerkopdrachten geregistreerd.
+                </p>
+
+            </div>
+        `;
+
+        return;
+
+    }
+
+
+    // Huiswerkopdrachten doorlopen
+    homework.forEach((assignment, index) => {
+
+        const card = document.createElement('div');
+
+        card.className = 'py-3';
+
+        if (index > 0) {
+
+            card.style.borderTop =
+                '1px solid #30303c';
+
+        }
+
+        card.innerHTML = `
+
+            <div class="d-flex align-items-start gap-3">
+
+                <div style="
+                    background: #442039;
+                    color: #ec4899;
+                    width: 45px;
+                    height: 45px;
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                ">
+
+                    <i class="bi bi-journal-check fs-4"></i>
+
+                </div>
+
+                <div class="flex-grow-1"
+                     style="min-width: 0;">
+
+                    <h6 class="homework-title mb-2"
+                        style="overflow-wrap: anywhere;">
+                    </h6>
+
+                    <small class="homework-status">
+                    </small>
+
+                </div>
+
+            </div>
+
+
+            <!-- Categorie en duur -->
+            <div class="d-flex flex-wrap gap-3 mt-3"
+                 style="
+                     color: #a1a1b0;
+                     font-size: 13px;
+                 ">
+
+                <div>
+
+                    <i class="bi bi-tag text-dcg me-1"></i>
+
+                    <span class="homework-category"></span>
+
+                </div>
+
+                <div>
+
+                    <i class="bi bi-clock text-dcg me-1"></i>
+
+                    <span class="homework-duration"></span>
+
+                </div>
+
+            </div>
+
+            <hr class="my-3">
+
+
+            <!-- Benodigdheden -->
+            <div class="profile-label">
+                Benodigdheden
+            </div>
+
+            <p class="homework-equipment"
+               style="
+                   white-space: pre-wrap;
+                   overflow-wrap: anywhere;
+               ">
+            </p>
+
+
+            <!-- Instructies -->
+            <div class="profile-label">
+                Instructies
+            </div>
+
+            <p class="homework-instructions"
+               style="
+                   white-space: pre-wrap;
+                   overflow-wrap: anywhere;
+               ">
+            </p>
+
+
+            <!-- Coachingstip -->
+            <div class="homework-tip-container"
+                 style="
+                     background: #302332;
+                     border-radius: 10px;
+                     padding: 14px;
+                 ">
+
+                <div class="text-dcg fw-semibold mb-2">
+
+                    <i class="bi bi-lightbulb me-1"></i>
+
+                    Coachingstip
+
+                </div>
+
+                <p class="homework-tip mb-0"
+                   style="
+                       white-space: pre-wrap;
+                       overflow-wrap: anywhere;
+                   ">
+                </p>
+
+            </div>
+
+        `;
+
+
+        // Titel
+        card.querySelector('.homework-title')
+            .textContent = assignment.title;
+
+
+        // Status
+        const status =
+            card.querySelector('.homework-status');
+
+        status.textContent = assignment.completed
+            ? '● Afgerond'
+            : '● Open';
+
+        status.style.color = assignment.completed
+            ? '#86efac'
+            : '#fbbf24';
+
+
+        // Categorie
+        card.querySelector('.homework-category')
+            .textContent =
+                assignment.category || 'Geen categorie';
+
+
+        // Tijdsduur
+        card.querySelector('.homework-duration')
+            .textContent =
+                assignment.duration_minutes != null
+                    ? `${assignment.duration_minutes} minuten`
+                    : 'Geen tijdsduur';
+
+
+        // Benodigdheden
+        card.querySelector('.homework-equipment')
+            .textContent =
+                assignment.equipment || 'Niet opgegeven';
+
+
+        // Instructies
+        card.querySelector('.homework-instructions')
+            .textContent =
+                assignment.instructions || 'Geen instructies';
+
+
+        // Coachingstip
+        if (assignment.coaching_tip) {
+
+            card.querySelector('.homework-tip')
+                .textContent = assignment.coaching_tip;
+
+        } else {
+
+            card.querySelector('.homework-tip-container')
+                .hidden = true;
+
+        }
+
+
+        container.appendChild(card);
+
+    });
+
+}
+
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
@@ -819,14 +1114,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Profiel zichtbaar maken
         document.getElementById('playerContent')
             .hidden = false;
-// Statistieken, evaluaties en doelen ophalen
+// Alle profielonderdelen ophalen
 await Promise.all([
 
     loadPlayerStatistics(playerId),
 
     loadPlayerEvaluations(playerId),
 
-    loadPlayerGoals(playerId)
+    loadPlayerGoals(playerId),
+
+    loadPlayerHomework(playerId)
 
 ]);
 
