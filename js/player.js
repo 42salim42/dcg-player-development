@@ -1124,22 +1124,69 @@ function initializeEditPlayerForm() {
     button.disabled = false;
 }
 
-// Verwijderformulier initialiseren (nog zonder DELETE-functionaliteit)
+// Gekoppelde gegevens exact tellen; onbekende aantallen blokkeren verwijderen.
+async function getPlayerDeletionCounts(playerId) {
+    const tables = ['evaluations', 'development_goals', 'homework'];
+    return Promise.all(tables.map(async table => {
+        const { count, error } = await supabaseClient.from(table)
+            .select('id', { count: 'exact', head: true })
+            .eq('player_id', playerId);
+        if (error) throw error;
+        if (!Number.isInteger(count) || count < 0) throw new Error('Onbekend aantal');
+        return count;
+    }));
+}
+
+// Verwijderformulier met veiligheidscontrole (nog zonder DELETE).
 function initializeDeletePlayerForm() {
     const modal = document.getElementById('deletePlayerModal');
     const form = document.getElementById('deletePlayerForm');
     const button = document.getElementById('deletePlayerButton');
     const confirmation = document.getElementById('deletePlayerConfirmation');
     const confirmButton = document.getElementById('confirmDeletePlayerButton');
-
-    modal.addEventListener('show.bs.modal', event => {
+    const safety = document.getElementById('deletePlayerSafetyMessage');
+    const message = document.getElementById('deletePlayerMessage');
+    const counters = ['deleteEvaluationCount', 'deleteGoalCount', 'deleteHomeworkCount'].map(id => document.getElementById(id));
+    let generation = 0;
+    function status(text, type) {
+        safety.className = 'alert alert-' + type;
+        safety.textContent = text;
+    }
+    modal.addEventListener('show.bs.modal', async event => {
         if (!currentPlayer) { event.preventDefault(); return; }
+        const token = ++generation;
+        const player = currentPlayer;
         form.reset();
-        const name = [currentPlayer.first_name, currentPlayer.last_name].filter(Boolean).join(' ');
+        const name = [player.first_name, player.last_name].filter(Boolean).join(' ');
         document.getElementById('deletePlayerName').textContent = name;
-        document.getElementById('deletePlayerInitials').textContent = ((currentPlayer.first_name?.charAt(0) || '') + (currentPlayer.last_name?.charAt(0) || '')).toUpperCase();
-        document.getElementById('deletePlayerTeam').textContent = [currentPlayer.teams?.name, currentPlayer.teams?.season].filter(Boolean).join(' · ') || '-';
+        document.getElementById('deletePlayerInitials').textContent = ((player.first_name?.charAt(0) || '') + (player.last_name?.charAt(0) || '')).toUpperCase();
+        document.getElementById('deletePlayerTeam').textContent = [player.teams?.name, player.teams?.season].filter(Boolean).join(' · ') || '-';
         confirmation.placeholder = name;
+        confirmation.disabled = true;
+        confirmButton.disabled = true;
+        message.textContent = '';
+        counters.forEach(el => el.textContent = '-');
+        status('Gekoppelde gegevens worden gecontroleerd...', 'info');
+        try {
+            if (!await requireAuth()) return;
+            const counts = await getPlayerDeletionCounts(player.id);
+            if (token !== generation) return;
+            counters.forEach((el, i) => el.textContent = counts[i]);
+            if (counts.some(n => n > 0)) {
+                status('Verwijderen is niet toegestaan: deze speelster heeft gekoppelde gegevens. Zet haar eventueel op inactief om de geschiedenis te behouden.', 'danger');
+            } else {
+                status('Geen gekoppelde gegevens gevonden. Deze speelster komt in aanmerking voor verwijdering.', 'success');
+                confirmation.disabled = false;
+                message.textContent = 'Definitief verwijderen wordt in de volgende bouwstap geactiveerd.';
+            }
+        } catch (error) {
+            if (token !== generation) return;
+            console.error('Verwijdercontrole mislukt:', error);
+            status('De veiligheidscontrole is mislukt. Verwijderen is geblokkeerd. Sluit het formulier en probeer opnieuw.', 'danger');
+        }
+    });
+    modal.addEventListener('hide.bs.modal', () => {
+        generation++;
         confirmation.disabled = true;
         confirmButton.disabled = true;
     });
