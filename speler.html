@@ -355,6 +355,12 @@
 
                 </button>
 
+                <button id="deletePlayerButton" type="button"
+                        class="btn btn-outline-danger w-100 mt-2"
+                        data-bs-toggle="modal" data-bs-target="#deletePlayerModal" disabled>
+                    <i class="bi bi-trash me-2"></i>Speelster verwijderen
+                </button>
+
             </div>
 
 
@@ -637,6 +643,43 @@
     </div>
 
 
+
+    <!-- Verwijderformulier -->
+    <div class="modal fade" id="deletePlayerModal" tabindex="-1" aria-labelledby="deletePlayerModalTitle" aria-hidden="true" data-bs-theme="dark">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content" style="background:#1e1e28;color:#fff;border:1px solid #30303c;border-radius:16px;">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deletePlayerModalTitle"><i class="bi bi-trash text-danger me-2"></i>Speelster verwijderen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+                </div>
+                <form id="deletePlayerForm" class="d-flex flex-column overflow-hidden" style="min-height:0;">
+                    <div class="modal-body" style="overflow-y:auto;min-height:0;">
+                        <div class="d-flex align-items-center gap-3 mb-4">
+                            <div id="deletePlayerInitials" class="profile-avatar">-</div>
+                            <div style="min-width:0;overflow-wrap:anywhere;">
+                                <div id="deletePlayerName" class="fw-bold"></div>
+                                <div id="deletePlayerTeam" class="profile-label"></div>
+                            </div>
+                        </div>
+                        <h6>Gekoppelde gegevens</h6>
+                        <div class="row g-2 mb-3 text-center">
+                            <div class="col-4"><div class="rounded p-2" style="background:#292934;"><div id="deleteEvaluationCount" class="stat-number">-</div><small>Evaluaties</small></div></div>
+                            <div class="col-4"><div class="rounded p-2" style="background:#292934;"><div id="deleteGoalCount" class="stat-number">-</div><small>Doelen</small></div></div>
+                            <div class="col-4"><div class="rounded p-2" style="background:#292934;"><div id="deleteHomeworkCount" class="stat-number">-</div><small>Huiswerk</small></div></div>
+                        </div>
+                        <div id="deletePlayerSafetyMessage" class="alert alert-warning" role="status">Veiligheidscontroles worden in de volgende bouwstap toegevoegd. Verwijderen is nog niet mogelijk.</div>
+                        <label for="deletePlayerConfirmation" class="form-label">Typ de volledige naam ter bevestiging</label>
+                        <input id="deletePlayerConfirmation" class="form-control" type="text" autocomplete="off" disabled>
+                        <div id="deletePlayerMessage" role="status" class="mt-3"></div>
+                    </div>
+                    <div class="modal-footer flex-shrink-0">
+                        <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Annuleren</button>
+                        <button id="confirmDeletePlayerButton" type="submit" class="btn btn-danger" disabled><i class="bi bi-trash me-2"></i>Definitief verwijderen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
     <footer class="text-center py-4"
             style="color: #a1a1b0; font-size: 13px;">
