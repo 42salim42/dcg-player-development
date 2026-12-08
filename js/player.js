@@ -1124,6 +1124,29 @@ function initializeEditPlayerForm() {
     button.disabled = false;
 }
 
+// Verwijderformulier initialiseren (nog zonder DELETE-functionaliteit)
+function initializeDeletePlayerForm() {
+    const modal = document.getElementById('deletePlayerModal');
+    const form = document.getElementById('deletePlayerForm');
+    const button = document.getElementById('deletePlayerButton');
+    const confirmation = document.getElementById('deletePlayerConfirmation');
+    const confirmButton = document.getElementById('confirmDeletePlayerButton');
+
+    modal.addEventListener('show.bs.modal', event => {
+        if (!currentPlayer) { event.preventDefault(); return; }
+        form.reset();
+        const name = [currentPlayer.first_name, currentPlayer.last_name].filter(Boolean).join(' ');
+        document.getElementById('deletePlayerName').textContent = name;
+        document.getElementById('deletePlayerInitials').textContent = ((currentPlayer.first_name?.charAt(0) || '') + (currentPlayer.last_name?.charAt(0) || '')).toUpperCase();
+        document.getElementById('deletePlayerTeam').textContent = [currentPlayer.teams?.name, currentPlayer.teams?.season].filter(Boolean).join(' · ') || '-';
+        confirmation.placeholder = name;
+        confirmation.disabled = true;
+        confirmButton.disabled = true;
+    });
+    form.addEventListener('submit', event => event.preventDefault());
+    button.disabled = false;
+}
+
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
@@ -1193,6 +1216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Profiel vullen
         renderPlayerProfile(currentPlayer);
         initializeEditPlayerForm();
+        initializeDeletePlayerForm();
 
 
         // Laadscherm verbergen
