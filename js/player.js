@@ -1137,7 +1137,7 @@ async function getPlayerDeletionCounts(playerId) {
     }));
 }
 
-// Verwijderformulier met veiligheidscontrole (nog zonder DELETE).
+// Verwijderformulier met veiligheidscontrole en DELETE.
 function initializeDeletePlayerForm() {
     const modal = document.getElementById('deletePlayerModal');
     const form = document.getElementById('deletePlayerForm');
@@ -1148,19 +1148,30 @@ function initializeDeletePlayerForm() {
     const message = document.getElementById('deletePlayerMessage');
     const counters = ['deleteEvaluationCount', 'deleteGoalCount', 'deleteHomeworkCount'].map(id => document.getElementById(id));
     let generation = 0;
+    let eligible = false;
+    let deleting = false;
+    let selected = null;
+    let expectedName = '';
+    function validate() {
+        confirmButton.disabled = deleting || !eligible || !selected || confirmation.value !== expectedName;
+    }
+    confirmation.addEventListener('input', validate);
     function status(text, type) {
         safety.className = 'alert alert-' + type;
         safety.textContent = text;
     }
     modal.addEventListener('show.bs.modal', async event => {
-        if (!currentPlayer) { event.preventDefault(); return; }
+        if (!currentPlayer || deleting) { event.preventDefault(); return; }
         const token = ++generation;
         const player = currentPlayer;
+        selected = player;
+        eligible = false;
         form.reset();
         const name = [player.first_name, player.last_name].filter(Boolean).join(' ');
         document.getElementById('deletePlayerName').textContent = name;
         document.getElementById('deletePlayerInitials').textContent = ((player.first_name?.charAt(0) || '') + (player.last_name?.charAt(0) || '')).toUpperCase();
         document.getElementById('deletePlayerTeam').textContent = [player.teams?.name, player.teams?.season].filter(Boolean).join(' · ') || '-';
+        expectedName = name;
         confirmation.placeholder = name;
         confirmation.disabled = true;
         confirmButton.disabled = true;
@@ -1177,7 +1188,9 @@ function initializeDeletePlayerForm() {
             } else {
                 status('Geen gekoppelde gegevens gevonden. Deze speelster komt in aanmerking voor verwijdering.', 'success');
                 confirmation.disabled = false;
-                message.textContent = 'Definitief verwijderen wordt in de volgende bouwstap geactiveerd.';
+                eligible = true;
+                message.textContent = 'Typ de volledige naam. Verwijderen kan niet ongedaan worden gemaakt.';
+                validate();
             }
         } catch (error) {
             if (token !== generation) return;
@@ -1185,12 +1198,58 @@ function initializeDeletePlayerForm() {
             status('De veiligheidscontrole is mislukt. Verwijderen is geblokkeerd. Sluit het formulier en probeer opnieuw.', 'danger');
         }
     });
-    modal.addEventListener('hide.bs.modal', () => {
+    modal.addEventListener('hide.bs.modal', event => {
+        if (deleting) { event.preventDefault(); return; }
+        eligible = false;
+        selected = null;
         generation++;
         confirmation.disabled = true;
         confirmButton.disabled = true;
     });
-    form.addEventListener('submit', event => event.preventDefault());
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (deleting || !eligible || !selected || confirmation.value !== expectedName) return;
+        const player = selected;
+        deleting = true;
+        eligible = false;
+        confirmation.disabled = true;
+        validate();
+        const closeButtons = [...modal.querySelectorAll('[data-bs-dismiss="modal"]')];
+        closeButtons.forEach(el => el.disabled = true);
+        status('Veiligheidscontrole wordt opnieuw uitgevoerd...', 'info');
+        message.textContent = '';
+        let success = false;
+        try {
+            if (!await requireAuth()) return;
+            const fresh = await loadPlayerProfile(player.id);
+            if (!fresh || [fresh.first_name, fresh.last_name].filter(Boolean).join(' ') !== expectedName) {
+                throw new Error('Profiel gewijzigd of niet toegankelijk');
+            }
+            const counts = await getPlayerDeletionCounts(player.id);
+            counters.forEach((el, i) => el.textContent = counts[i]);
+            if (counts.some(n => n > 0)) {
+                status('Verwijderen geblokkeerd: er zijn gekoppelde gegevens. Zet de speelster eventueel op inactief.', 'danger');
+                return;
+            }
+            let query = supabaseClient.from('players').delete().eq('id', player.id).eq('first_name', fresh.first_name);
+            query = fresh.last_name === null ? query.is('last_name', null) : query.eq('last_name', fresh.last_name);
+            const { data, error } = await query.select('id').single();
+            if (error) throw error;
+            if (data?.id !== player.id) throw new Error('Verwijdering niet bevestigd');
+            success = true;
+            status('Speelster verwijderd. Je gaat terug naar het overzicht...', 'success');
+            window.location.replace('spelers.html');
+        } catch (error) {
+            console.error('Speelster verwijderen mislukt:', error);
+            status(error.code === '23503' ? 'Verwijderen geblokkeerd: er zijn gekoppelde gegevens.' : 'Verwijdering kon niet worden bevestigd. Sluit het formulier en vernieuw het overzicht om de actuele status te controleren.', 'danger');
+        } finally {
+            if (!success) {
+                deleting = false;
+                closeButtons.forEach(el => el.disabled = false);
+                validate();
+            }
+        }
+    });
     button.disabled = false;
 }
 
