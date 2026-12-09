@@ -2,6 +2,8 @@
 // Speelstersbeheer
 
 let availableTeams = [];
+const teamPageParams = new URLSearchParams(window.location.search);
+const requestedTeamId = teamPageParams.get("team");
 
 
 // Teams ophalen uit Supabase
@@ -884,9 +886,28 @@ initializePlayerSave();
 
 await loadPlayerTeams(user);
 
-initializePlayerFilters();
+const requestedTeam = availableTeams.find(team => team.id === requestedTeamId);
+if (requestedTeam) {
+    document.getElementById('teamFilter').value = requestedTeam.id;
+    document.getElementById('playerTeam').value = requestedTeam.id;
+    const backLink = document.querySelector('main > a[href="index.html"]');
+    if (backLink) {
+        backLink.href = 'team.html?id=' + encodeURIComponent(requestedTeam.id);
+        backLink.textContent = '← Terug naar team';
+    }
+}
 
+initializePlayerFilters();
 await loadPlayers();
+
+if (requestedTeam && teamPageParams.get('add') === '1') {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('add');
+    window.history.replaceState(null, '', url.href);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('addPlayerModal')).show();
+} else if (requestedTeamId && !requestedTeam) {
+    showMessage('Het geselecteerde team is niet beschikbaar.', 'warning');
+}
 
     } catch (error) {
 
