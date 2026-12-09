@@ -953,6 +953,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Eerst team en toegangsrechten controleren
         await loadTeamDetails(teamId, user);
 
+        const addPlayerButton = document.getElementById('addPlayerButton');
+        addPlayerButton.addEventListener('click', () => {
+            window.location.href = 'spelers.html?team=' +
+                encodeURIComponent(teamId) + '&add=1';
+        });
+        addPlayerButton.disabled = false;
+
         initializeEditTeamForm(user);
 
         initializeDeleteTeamForm(user);
