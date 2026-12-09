@@ -153,7 +153,7 @@
         <div id="messageContainer" class="mt-3" role="status"></div>
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
             <div><h2 class="mb-1">Criteriabeheer</h2><p class="stat-label mb-0">Beheer de beoordelingscriteria per team.</p></div>
-            <button id="addCriterionButton" class="btn btn-dcg" type="button" disabled><i class="bi bi-plus-lg me-1"></i> Criterium toevoegen</button>
+            <button id="addCriterionButton" class="btn btn-dcg" type="button" data-bs-toggle="modal" data-bs-target="#addCriterionModal"><i class="bi bi-plus-lg me-1"></i> Criterium toevoegen</button>
         </div>
         <div class="stat-card mt-4">
             <label for="teamSelect" class="form-label">Team</label>
@@ -177,6 +177,54 @@
             <div class="stat-card text-center py-4"><i class="bi bi-list-check stat-icon"></i><p class="mt-3 mb-1">Criteriabeheer wordt opgebouwd</p><p class="stat-label mb-0">Teamselectie en gegevens worden in de volgende bouwstappen gekoppeld.</p></div>
         </div>
     </main>
+
+    <!-- Formulier nieuw criterium -->
+    <div class="modal fade" id="addCriterionModal" tabindex="-1" aria-labelledby="addCriterionModalLabel" aria-hidden="true" data-bs-theme="dark">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content" style="background:#1e1e28;border:1px solid #30303c;border-radius:16px;">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addCriterionModalLabel"><i class="bi bi-plus-circle text-dcg me-2"></i>Criterium toevoegen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+                </div>
+                <form id="addCriterionForm" class="d-flex flex-column overflow-hidden" style="min-height:0;">
+                    <div class="modal-body" style="min-height:0;overflow-y:auto;">
+                        <div id="addCriterionMessage" role="status"></div>
+                        <div class="mb-3">
+                            <label for="criterionTeam" class="form-label">Team *</label>
+                            <select id="criterionTeam" class="form-select" required disabled><option value="">Selecteer een team</option></select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="criterionName" class="form-label">Naam criterium *</label>
+                            <input id="criterionName" class="form-control" type="text" maxlength="100" required placeholder="Bijvoorbeeld: Balcontrole">
+                        </div>
+                        <div class="mb-3">
+                            <label for="criterionCategory" class="form-label">Categorie</label>
+                            <select id="criterionCategory" class="form-select"><option value="">Geen categorie</option><option>Techniek</option><option>Tactiek</option><option>Fysiek</option><option>Mentaal</option><option>Overig</option></select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="criterionDescription" class="form-label">Omschrijving</label>
+                            <textarea id="criterionDescription" class="form-control" rows="3" maxlength="1000" placeholder="Wat wordt er beoordeeld?"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="criterionSortOrder" class="form-label">Sorteervolgorde *</label>
+                            <input id="criterionSortOrder" class="form-control" type="number" min="0" max="2147483647" step="1" value="0" required>
+                            <div class="form-text">Een lager getal wordt eerder weergegeven.</div>
+                        </div>
+                        <div class="form-check form-switch mb-3">
+                            <input id="criterionActive" class="form-check-input" type="checkbox" role="switch" checked>
+                            <label for="criterionActive" class="form-check-label">Actief</label>
+                        </div>
+                        <p class="stat-label mb-0">* Verplichte velden. Opslaan wordt in een volgende bouwstap geactiveerd.</p>
+                    </div>
+                    <div class="modal-footer flex-shrink-0">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button>
+                        <button type="submit" id="saveCriterionButton" class="btn btn-dcg" disabled><i class="bi bi-floppy me-1"></i>Opslaan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <footer class="container text-center py-4">
 
         <div class="footer-text">
