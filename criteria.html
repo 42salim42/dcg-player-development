@@ -1,1 +1,207 @@
+<!DOCTYPE html>
+<html lang="nl">
 
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Criteriabeheer | DCG Player Development</title>
+
+    <link rel="icon" href="assets/logo.png">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+
+        body {
+            background: #111117;
+            color: #ffffff;
+        }
+
+        .navbar {
+            background: #191920;
+            border-bottom: 2px solid #ec4899;
+        }
+
+        .brand-logo {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+        }
+
+        .stat-card {
+            background: #1e1e28;
+            border: 1px solid #30303c;
+            border-radius: 16px;
+            padding: 20px;
+            height: 100%;
+        }
+
+        .stat-icon {
+            color: #ec4899;
+            font-size: 26px;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .stat-label {
+            color: #a1a1b0;
+            font-size: 13px;
+        }
+
+        .section-title {
+            font-size: 19px;
+            font-weight: bold;
+            margin: 30px 0 18px;
+        }
+
+        .menu-card {
+            display: block;
+            background: #1e1e28;
+            border: 1px solid #30303c;
+            border-radius: 16px;
+            padding: 22px;
+            color: #ffffff;
+            text-decoration: none;
+            height: 100%;
+            transition: 0.2s;
+        }
+
+        .menu-card:hover {
+            border-color: #ec4899;
+            color: #ffffff;
+        }
+
+        .menu-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .team-icon {
+            font-size: 48px;
+            color: #ec4899;
+        }
+
+        .back-link {
+            color: #ec4899;
+            text-decoration: none;
+        }
+
+        .back-link:hover {
+            color: #f472b6;
+        }
+
+        .footer-text {
+            color: #a1a1b0;
+            font-size: 12px;
+        }
+
+    </style>
+
+</head>
+
+<body data-bs-theme="dark" style="visibility: hidden;">
+
+    <!-- Navigatie -->
+
+    <nav class="navbar py-3">
+
+        <div class="container">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <img src="assets/logo.png"
+                     class="brand-logo"
+                     alt="DCG logo">
+
+                <div>
+
+                    <div class="fw-bold">
+                        DCG Player Development
+                    </div>
+
+                    <div class="text-dcg"
+                         style="font-size: 11px;
+                                letter-spacing: 2px;">
+
+                        SPELERSVOLGSYSTEEM
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+    <main class="container py-4">
+        <a id="backLink" href="index.html" class="back-link"><i class="bi bi-arrow-left me-2"></i>Terug naar dashboard</a>
+        <div id="messageContainer" class="mt-3" role="status"></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
+            <div><h2 class="mb-1">Criteriabeheer</h2><p class="stat-label mb-0">Beheer de beoordelingscriteria per team.</p></div>
+            <button id="addCriterionButton" class="btn btn-dcg" type="button" disabled><i class="bi bi-plus-lg me-1"></i> Criterium toevoegen</button>
+        </div>
+        <div class="stat-card mt-4">
+            <label for="teamSelect" class="form-label">Team</label>
+            <select id="teamSelect" class="form-select" disabled><option value="">Selecteer een team</option></select>
+        </div>
+        <div class="row g-3 mt-2">
+            <div class="col-4"><div class="stat-card p-3"><i class="bi bi-clipboard-list stat-icon"></i><div id="criteriaCount" class="stat-number">-</div><div class="stat-label">Criteria</div></div></div>
+            <div class="col-4"><div class="stat-card p-3"><i class="bi bi-check-circle stat-icon"></i><div id="activeCriteriaCount" class="stat-number">-</div><div class="stat-label">Actief</div></div></div>
+            <div class="col-4"><div class="stat-card p-3"><i class="bi bi-pause-circle stat-icon"></i><div id="inactiveCriteriaCount" class="stat-number">-</div><div class="stat-label">Inactief</div></div></div>
+        </div>
+        <h3 class="section-title">Criteriaoverzicht</h3>
+        <div class="stat-card mb-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4"><label for="searchCriterion" class="form-label">Zoeken</label><input id="searchCriterion" class="form-control" type="search" placeholder="Zoek een criterium..." disabled></div>
+                <div class="col-6 col-md-3"><label for="categoryFilter" class="form-label">Categorie</label><select id="categoryFilter" class="form-select" disabled><option value="">Alle categorieën</option><option>Techniek</option><option>Tactiek</option><option>Fysiek</option><option>Mentaal</option><option>Overig</option></select></div>
+                <div class="col-6 col-md-3"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select" disabled><option value="">Alle statussen</option><option value="active">Actief</option><option value="inactive">Inactief</option></select></div>
+                <div class="col-12 col-md-2"><button id="resetFiltersButton" type="button" class="btn btn-outline-light w-100" disabled>Wissen</button></div>
+            </div>
+        </div>
+        <div id="criteriaContainer" aria-live="polite">
+            <div class="stat-card text-center py-4"><i class="bi bi-list-check stat-icon"></i><p class="mt-3 mb-1">Criteriabeheer wordt opgebouwd</p><p class="stat-label mb-0">Teamselectie en gegevens worden in de volgende bouwstappen gekoppeld.</p></div>
+        </div>
+    </main>
+    <footer class="container text-center py-4">
+
+        <div class="footer-text">
+
+            DCG Player Development | Versie 1.0.0
+
+        </div>
+
+    </footer>
+
+    <!-- JavaScript -->
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script src="js/supabase.js"></script>
+
+    <script src="js/auth.js"></script>
+
+    <script src="js/app.js"></script>
+
+<script src="js/protect.js"></script>
+<!-- criteria.js wordt toegevoegd in stap 13.7.3.3 -->
+    
+</body>
+
+</html>
