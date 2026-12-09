@@ -251,15 +251,13 @@ async function loadTeamPlayers(teamId) {
 
                     </div>
 
-                    <button class="btn btn-dcg w-100 mt-3"
-                            type="button"
-                            disabled>
+                    <a class="btn btn-dcg w-100 mt-3 player-profile-link">
 
                         Speelster bekijken
 
                         <i class="bi bi-arrow-right"></i>
 
-                    </button>
+                    </a>
 
                 </div>
             `;
@@ -284,6 +282,9 @@ async function loadTeamPlayers(teamId) {
                 player.shirt_number != null
                     ? '#' + player.shirt_number
                     : '-';
+
+            column.querySelector('.player-profile-link').href =
+                'speler.html?id=' + encodeURIComponent(player.id);
 
             grid.appendChild(column);
 
