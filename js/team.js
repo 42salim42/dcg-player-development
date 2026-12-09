@@ -166,7 +166,8 @@ async function loadTeamPlayers(teamId) {
                 first_name,
                 last_name,
                 position,
-                shirt_number
+                shirt_number,
+                active
             `)
             .eq('team_id', teamId)
             .order('first_name', { ascending: true })
@@ -237,11 +238,12 @@ async function loadTeamPlayers(teamId) {
 
                         </div>
 
-                        <div class="flex-grow-1">
+                        <div class="flex-grow-1" style="min-width: 0;">
 
-                            <div class="player-name fw-bold"></div>
+                            <div class="player-name fw-bold" style="overflow-wrap: anywhere;"></div>
 
                             <div class="player-position stat-label"></div>
+                            <div class="player-status small mt-1"></div>
 
                         </div>
 
@@ -263,7 +265,14 @@ async function loadTeamPlayers(teamId) {
             `;
 
             column.querySelector('.player-initial').textContent =
-                playerName.charAt(0).toUpperCase();
+                [player.first_name, player.last_name]
+                    .filter(Boolean)
+                    .map(name => name.trim().charAt(0).toUpperCase())
+                    .join('');
+
+            const status = column.querySelector('.player-status');
+            status.textContent = player.active ? '● Actief' : '● Inactief';
+            status.style.color = player.active ? '#4ade80' : '#a1a1b0';
 
             column.querySelector('.player-name').textContent =
                 playerName;
