@@ -124,17 +124,63 @@ async function loadCriterionTeams(user) {
     }
     teamSelect.addEventListener('change', () => {
         formTeam.value = teamSelect.value;
+        for (const id of ['searchCriterion', 'categoryFilter', 'statusFilter']) document.getElementById(id).value = '';
         void loadCriteria();
     });
 }
 
 let criteriaLoadVersion = 0;
+let loadedCriteria = [];
+let criteriaReady = false;
+
+function setCriterionFiltersEnabled(enabled) {
+    for (const id of ['searchCriterion', 'categoryFilter', 'statusFilter', 'resetFiltersButton']) {
+        document.getElementById(id).disabled = !enabled;
+    }
+}
+
+function applyCriterionFilters() {
+    if (!criteriaReady) return;
+    const search = document.getElementById('searchCriterion').value.trim().toLocaleLowerCase('nl-NL');
+    const category = document.getElementById('categoryFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    const filtered = loadedCriteria.filter(c =>
+        c.name.toLocaleLowerCase('nl-NL').includes(search) &&
+        (!category || c.category === category) &&
+        (!status || c.active === (status === 'active'))
+    );
+    renderCriteria(filtered);
+    const container = document.getElementById('criteriaContainer');
+    const count = document.createElement('p');
+    count.className = 'stat-label mb-3';
+    count.textContent = `${filtered.length} van ${loadedCriteria.length} criteria gevonden`;
+    container.prepend(count);
+}
+
+function initializeCriterionFilters() {
+    document.getElementById('searchCriterion').addEventListener('input', applyCriterionFilters);
+    document.getElementById('categoryFilter').addEventListener('change', applyCriterionFilters);
+    document.getElementById('statusFilter').addEventListener('change', applyCriterionFilters);
+    document.getElementById('resetFiltersButton').addEventListener('click', () => {
+        for (const id of ['searchCriterion', 'categoryFilter', 'statusFilter']) {
+            document.getElementById(id).value = '';
+        }
+        applyCriterionFilters();
+    });
+    setCriterionFiltersEnabled(false);
+    const icon = document.getElementById('criteriaCount').previousElementSibling;
+    if (icon && icon.tagName === 'I') icon.className = 'bi bi-list-check stat-icon';
+}
 
 function renderCriteria(criteria) {
     const container = document.getElementById('criteriaContainer');
     container.replaceChildren();
     if (!criteria.length) {
-        showCriteriaState('Nog geen criteria', 'Voeg een criterium toe voor dit team.');
+        if (loadedCriteria.length) {
+            showCriteriaState('Geen criteria gevonden', 'Pas je zoekopdracht of filters aan.');
+        } else {
+            showCriteriaState('Nog geen criteria', 'Voeg een criterium toe voor dit team.');
+        }
         return;
     }
     const grid = document.createElement('div');
@@ -194,6 +240,9 @@ function updateCriteriaStatistics(criteria) {
 
 async function loadCriteria() {
     const version = ++criteriaLoadVersion;
+    criteriaReady = false;
+    loadedCriteria = [];
+    setCriterionFiltersEnabled(false);
     const teamId = document.getElementById('teamSelect').value;
     for (const id of ['criteriaCount', 'activeCriteriaCount', 'inactiveCriteriaCount']) {
         document.getElementById(id).textContent = '-';
@@ -220,7 +269,10 @@ async function loadCriteria() {
             if (!data || data.length < pageSize) break;
         }
         updateCriteriaStatistics(criteria);
-        renderCriteria(criteria);
+        loadedCriteria = criteria;
+        criteriaReady = true;
+        setCriterionFiltersEnabled(true);
+        applyCriterionFilters();
     } catch (error) {
         if (version !== criteriaLoadVersion) return;
         console.error('Criteria laden mislukt:', error);
@@ -235,6 +287,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const user = await requireAuth();
         if (!user) return;
         initializeCriterionForm();
+        initializeCriterionFilters();
         await loadCriterionTeams(user);
         await loadCriteria();
         console.info('Criteriabeheer: initialisatie voltooid.');
