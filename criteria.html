@@ -273,6 +273,21 @@
         </div>
     </div>
 
+    <div class="modal fade" id="deleteCriterionModal" tabindex="-1" aria-labelledby="deleteCriterionTitle" aria-hidden="true" data-bs-theme="dark">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content" style="background:#1e1e28;border:1px solid #30303c;border-radius:16px;">
+        <div class="modal-header"><h5 class="modal-title" id="deleteCriterionTitle"><i class="bi bi-trash text-danger me-2"></i>Criterium verwijderen</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button></div>
+        <form id="deleteCriterionForm" class="d-flex flex-column overflow-hidden" style="min-height:0">
+          <div class="modal-body" style="overflow-y:auto;min-height:0">
+            <div class="stat-card mb-3"><strong id="deleteCriterionName"></strong><div class="stat-label" id="deleteCriterionTeam"></div></div>
+            <div class="stat-card mb-3">Gekoppelde evaluatiescores: <strong id="deleteCriterionCount">-</strong></div>
+            <div id="deleteCriterionMessage" role="status" class="alert alert-info"></div>
+            <div id="deleteCriterionConfirmArea" hidden><p class="text-danger">Verwijderen is definitief.</p><label for="deleteCriterionConfirmation" class="form-label">Typ de exacte naam van het criterium ter bevestiging.</label><input id="deleteCriterionConfirmation" class="form-control" autocomplete="off" disabled></div>
+          </div>
+          <div class="modal-footer flex-shrink-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button><button type="submit" id="confirmDeleteCriterionButton" class="btn btn-danger" disabled>Definitief verwijderen</button></div>
+        </form>
+      </div></div>
+    </div>
+
     <footer class="container text-center py-4">
 
         <div class="footer-text">
