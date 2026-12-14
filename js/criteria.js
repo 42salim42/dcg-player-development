@@ -76,6 +76,8 @@ function initializeCriterionForm() {
             bootstrap.Modal.getOrCreateInstance(modal).hide();
             form.reset();
             showMessage(`Criterium "${name}" is succesvol opgeslagen.`, 'success');
+            document.getElementById('teamSelect').value = teamId;
+            await loadCriteria();
         } catch (error) {
             if (error.code === '23505') {
                 formError('Er bestaat al een criterium met deze naam binnen dit team.');
@@ -122,7 +124,108 @@ async function loadCriterionTeams(user) {
     }
     teamSelect.addEventListener('change', () => {
         formTeam.value = teamSelect.value;
+        void loadCriteria();
     });
+}
+
+let criteriaLoadVersion = 0;
+
+function renderCriteria(criteria) {
+    const container = document.getElementById('criteriaContainer');
+    container.replaceChildren();
+    if (!criteria.length) {
+        showCriteriaState('Nog geen criteria', 'Voeg een criterium toe voor dit team.');
+        return;
+    }
+    const grid = document.createElement('div');
+    grid.className = 'row g-3';
+    for (const criterion of criteria) {
+        const column = document.createElement('div');
+        column.className = 'col-12 col-md-6';
+        column.innerHTML = `<article class="stat-card d-flex flex-column gap-3">
+            <div class="d-flex align-items-start gap-3">
+                <i class="bi bi-clipboard-check stat-icon" aria-hidden="true"></i>
+                <div class="flex-grow-1" style="min-width:0;overflow-wrap:anywhere">
+                    <h5 class="criterion-name mb-1"></h5>
+                    <div class="criterion-category text-dcg small"></div>
+                </div>
+                <span class="criterion-status badge"></span>
+            </div>
+            <p class="criterion-description mb-0" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+            <div class="mt-auto pt-3 border-top">
+                <div class="criterion-order stat-label mb-3"></div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary flex-fill" disabled><i class="bi bi-pencil me-1"></i>Wijzigen</button>
+                    <button type="button" class="btn btn-outline-secondary flex-fill" disabled><i class="bi bi-trash me-1"></i>Verwijderen</button>
+                </div>
+            </div>
+        </article>`;
+        column.querySelector('.criterion-name').textContent = criterion.name;
+        column.querySelector('.criterion-category').textContent = criterion.category || 'Geen categorie';
+        column.querySelector('.criterion-description').textContent = criterion.description || 'Geen omschrijving';
+        column.querySelector('.criterion-order').textContent = `Sorteervolgorde: ${criterion.sort_order}`;
+        const status = column.querySelector('.criterion-status');
+        status.textContent = criterion.active ? 'Actief' : 'Inactief';
+        status.classList.add(criterion.active ? 'text-bg-success' : 'text-bg-secondary');
+        grid.appendChild(column);
+    }
+    container.appendChild(grid);
+}
+
+function showCriteriaState(title, description) {
+    const card = document.createElement('div');
+    card.className = 'stat-card text-center py-4';
+    const heading = document.createElement('p');
+    heading.className = 'mb-1';
+    heading.textContent = title;
+    const detail = document.createElement('p');
+    detail.className = 'stat-label mb-0';
+    detail.textContent = description;
+    card.append(heading, detail);
+    document.getElementById('criteriaContainer').replaceChildren(card);
+}
+
+function updateCriteriaStatistics(criteria) {
+    const active = criteria.filter(item => item.active).length;
+    document.getElementById('criteriaCount').textContent = criteria.length;
+    document.getElementById('activeCriteriaCount').textContent = active;
+    document.getElementById('inactiveCriteriaCount').textContent = criteria.length - active;
+}
+
+async function loadCriteria() {
+    const version = ++criteriaLoadVersion;
+    const teamId = document.getElementById('teamSelect').value;
+    for (const id of ['criteriaCount', 'activeCriteriaCount', 'inactiveCriteriaCount']) {
+        document.getElementById(id).textContent = '-';
+    }
+    if (!availableCriterionTeams.some(team => team.id === teamId)) {
+        showCriteriaState('Selecteer een team', 'Kies een team om de criteria te bekijken.');
+        return;
+    }
+    showCriteriaState('Criteria laden...', 'Een moment geduld.');
+    try {
+        const criteria = [];
+        const pageSize = 100;
+        for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await supabaseClient.from('criteria')
+                .select('id, team_id, name, category, description, sort_order, active')
+                .eq('team_id', teamId)
+                .order('sort_order', { ascending: true })
+                .order('name', { ascending: true })
+                .order('id', { ascending: true })
+                .range(offset, offset + pageSize - 1);
+            if (version !== criteriaLoadVersion) return;
+            if (error) throw error;
+            criteria.push(...(data || []));
+            if (!data || data.length < pageSize) break;
+        }
+        updateCriteriaStatistics(criteria);
+        renderCriteria(criteria);
+    } catch (error) {
+        if (version !== criteriaLoadVersion) return;
+        console.error('Criteria laden mislukt:', error);
+        showCriteriaState('Criteria konden niet worden geladen', 'Vernieuw de pagina om opnieuw te proberen.');
+    }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -133,6 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!user) return;
         initializeCriterionForm();
         await loadCriterionTeams(user);
+        await loadCriteria();
         console.info('Criteriabeheer: initialisatie voltooid.');
     } catch (error) {
         availableCriterionTeams = [];
