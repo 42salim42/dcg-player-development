@@ -201,7 +201,7 @@ function renderCriteria(criteria) {
             <div class="mt-auto pt-3 border-top">
                 <div class="criterion-order stat-label mb-3"></div>
                 <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-outline-secondary flex-fill" disabled><i class="bi bi-pencil me-1"></i>Wijzigen</button>
+                    <button type="button" class="btn btn-outline-light flex-fill edit-criterion-button"><i class="bi bi-pencil me-1"></i>Wijzigen</button>
                     <button type="button" class="btn btn-outline-secondary flex-fill" disabled><i class="bi bi-trash me-1"></i>Verwijderen</button>
                 </div>
             </div>
@@ -213,6 +213,7 @@ function renderCriteria(criteria) {
         const status = column.querySelector('.criterion-status');
         status.textContent = criterion.active ? 'Actief' : 'Inactief';
         status.classList.add(criterion.active ? 'text-bg-success' : 'text-bg-secondary');
+        column.querySelector('.edit-criterion-button').addEventListener('click', () => openCriterionEditor(criterion));
         grid.appendChild(column);
     }
     container.appendChild(grid);
@@ -280,6 +281,118 @@ async function loadCriteria() {
     }
 }
 
+
+let editingCriterion = null;
+let editSaving = false;
+let editReady = false;
+let editVersion = 0;
+const editElement = id => document.getElementById(id);
+
+function editCriterionMessage(text) {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger';
+    alert.setAttribute('role', 'alert');
+    alert.textContent = text;
+    editElement('editCriterionMessage').replaceChildren(alert);
+}
+
+async function criterionHasScores(id) {
+    const { count, error } = await supabaseClient.from('evaluation_scores')
+        .select('id', { count: 'exact', head: true }).eq('criterion_id', id);
+    if (error) throw error;
+    return count > 0;
+}
+
+async function openCriterionEditor(criterion) {
+    if (editSaving) return;
+    const team = availableCriterionTeams.find(t => t.id === criterion.team_id);
+    if (!team) return;
+    const version = ++editVersion;
+    editingCriterion = { ...criterion };
+    editReady = false;
+    editElement('editCriterionForm').reset();
+    editElement('editCriterionMessage').replaceChildren();
+    editElement('editCriterionTeam').value = `${team.name} - ${team.season}`;
+    editElement('editCriterionName').value = criterion.name;
+    editElement('editCriterionCategory').value = criterion.category || '';
+    editElement('editCriterionDescription').value = criterion.description || '';
+    editElement('editCriterionSortOrder').value = criterion.sort_order;
+    editElement('editCriterionActive').checked = criterion.active;
+    const history = editElement('editCriterionHistory');
+    history.hidden = false;
+    history.textContent = 'Historische scores controleren...';
+    editElement('saveEditedCriterionButton').disabled = true;
+    bootstrap.Modal.getOrCreateInstance(editElement('editCriterionModal')).show();
+    try {
+        const used = await criterionHasScores(criterion.id);
+        if (version !== editVersion) return;
+        history.hidden = !used;
+        history.textContent = used ? 'Dit criterium heeft historische scores. Wijzig de betekenis niet: maak daarvoor een nieuw criterium aan en deactiveer het oude.' : '';
+        editReady = true;
+        editElement('saveEditedCriterionButton').disabled = false;
+    } catch (error) {
+        if (version !== editVersion) return;
+        history.hidden = true;
+        editCriterionMessage('Historische scores konden niet worden gecontroleerd. Sluit het formulier en probeer opnieuw.');
+        console.error(error);
+    }
+}
+
+function initializeCriterionEditor() {
+    const modal = editElement('editCriterionModal');
+    const form = editElement('editCriterionForm');
+    modal.addEventListener('hide.bs.modal', event => {
+        if (editSaving) event.preventDefault();
+        else { ++editVersion; editReady = false; }
+    });
+    modal.addEventListener('shown.bs.modal', () => editElement('editCriterionName').focus());
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (editSaving || !editReady || !editingCriterion) return;
+        editElement('editCriterionMessage').replaceChildren();
+        const original = editingCriterion;
+        const name = editElement('editCriterionName').value.trim();
+        const category = editElement('editCriterionCategory').value;
+        const description = editElement('editCriterionDescription').value.trim();
+        const rawOrder = editElement('editCriterionSortOrder').value;
+        const sortOrder = Number(rawOrder);
+        if (!name || name.length > 100) return editCriterionMessage('Vul een naam van 1 tot 100 tekens in.');
+        if (category && !CRITERION_CATEGORIES.includes(category)) return editCriterionMessage('Selecteer een geldige categorie.');
+        if (description.length > 1000) return editCriterionMessage('De omschrijving mag maximaal 1000 tekens bevatten.');
+        if (!rawOrder.trim() || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 2147483647) return editCriterionMessage('Vul een geldig geheel getal vanaf 0 in.');
+        const payload = { name, category: category || null, description: description || null, sort_order: sortOrder, active: editElement('editCriterionActive').checked };
+        const fields = [...modal.querySelectorAll('input, select, textarea, button')];
+        const previous = fields.map(field => field.disabled);
+        editSaving = true;
+        fields.forEach(field => field.disabled = true);
+        try {
+            const user = await requireAuth();
+            if (!user) return;
+            const used = await criterionHasScores(original.id);
+            const contentChanged = ['name', 'category', 'description'].some(key => payload[key] !== original[key]);
+            if (used && contentChanged && !window.confirm('Dit criterium heeft historische scores. Bevestig alleen als de betekenis van eerdere beoordelingen gelijk blijft. Doorgaan?')) return;
+            const { data, error } = await supabaseClient.from('criteria').update(payload)
+                .eq('id', original.id).eq('team_id', original.team_id)
+                .select('id').single();
+            if (error) throw error;
+            if (!data) throw new Error('Geen criterium bijgewerkt');
+            editSaving = false;
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+            showMessage(`Criterium "${name}" is succesvol gewijzigd.`, 'success');
+            await loadCriteria();
+        } catch (error) {
+            if (error.code === '23505') editCriterionMessage('Er bestaat al een criterium met deze naam binnen dit team.');
+            else if (error.code === '42501') editCriterionMessage('Je hebt geen toestemming om dit criterium te wijzigen.');
+            else if (['23514', '23502', '23503'].includes(error.code)) editCriterionMessage('De gegevens zijn ongeldig.');
+            else editCriterionMessage('Wijzigen kon niet worden bevestigd. Controleer de gegevens en probeer opnieuw.');
+            console.error('Criterium wijzigen mislukt:', error);
+        } finally {
+            editSaving = false;
+            fields.forEach((field, index) => field.disabled = previous[index]);
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const addButton = document.getElementById('addCriterionButton');
     addButton.disabled = true;
@@ -287,6 +400,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const user = await requireAuth();
         if (!user) return;
         initializeCriterionForm();
+        initializeCriterionEditor();
         initializeCriterionFilters();
         await loadCriterionTeams(user);
         await loadCriteria();
