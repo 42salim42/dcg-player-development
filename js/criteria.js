@@ -536,7 +536,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         initializeCriterionDeletion();
         initializeCriterionFilters();
         await loadCriterionTeams(user);
+        const params = new URLSearchParams(location.search);
+        const requestedTeam = params.get('team');
+        const validTeam = availableCriterionTeams.some(team => team.id === requestedTeam);
+        if (validTeam) {
+            document.getElementById('teamSelect').value = requestedTeam;
+            document.getElementById('criterionTeam').value = requestedTeam;
+            const back = document.getElementById('backLink');
+            back.href = 'team.html?id=' + encodeURIComponent(requestedTeam);
+            back.textContent = '← Terug naar team';
+        } else if (requestedTeam) {
+            document.getElementById('teamSelect').value = '';
+            document.getElementById('criterionTeam').value = '';
+            showMessage('Het gevraagde team is niet beschikbaar.', 'warning');
+        }
         await loadCriteria();
+        if (validTeam && params.get('add') === '1') {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('addCriterionModal')).show();
+        }
         console.info('Criteriabeheer: initialisatie voltooid.');
     } catch (error) {
         availableCriterionTeams = [];
