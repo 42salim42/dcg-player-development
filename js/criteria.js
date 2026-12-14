@@ -206,7 +206,7 @@ function renderCriteria(criteria) {
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-outline-light flex-fill edit-criterion-button"><i class="bi bi-pencil me-1"></i>Wijzigen</button>
-                    <button type="button" class="btn btn-outline-secondary flex-fill" disabled><i class="bi bi-trash me-1"></i>Verwijderen</button>
+                    <button type="button" class="btn btn-outline-danger flex-fill delete-criterion-button"><i class="bi bi-trash me-1"></i>Verwijderen</button>
                 </div>
             </div>
         </article>`;
@@ -218,6 +218,7 @@ function renderCriteria(criteria) {
         status.textContent = criterion.active ? 'Actief' : 'Inactief';
         status.classList.add(criterion.active ? 'text-bg-success' : 'text-bg-secondary');
         column.querySelector('.edit-criterion-button').addEventListener('click', () => openCriterionEditor(criterion));
+        column.querySelector('.delete-criterion-button').addEventListener('click', () => openCriterionDeletion(criterion));
         const toggle = column.querySelector('.criterion-active-switch');
         toggle.id = 'criterion-active-' + criterion.id;
         toggle.checked = criterion.active;
@@ -431,6 +432,99 @@ function initializeCriterionEditor() {
     });
 }
 
+
+let deletingCriterion = null;
+let deleteReady = false;
+let deleteBusy = false;
+let deleteVersion = 0;
+const delEl = id => document.getElementById(id);
+function deleteCriterionMessage(message, type) {
+    const el = delEl('deleteCriterionMessage');
+    el.className = 'alert alert-' + type;
+    el.textContent = message;
+}
+function syncDeleteCriterionButton() {
+    delEl('confirmDeleteCriterionButton').disabled = !deleteReady || deleteBusy || !deletingCriterion || delEl('deleteCriterionConfirmation').value !== deletingCriterion.name;
+}
+async function countCriterionScores(id) {
+    const {count,error} = await supabaseClient.from('evaluation_scores').select('id',{count:'exact',head:true}).eq('criterion_id',id);
+    if (error) throw error;
+    if (!Number.isInteger(count) || count < 0) throw new Error('Scoretelling ontbreekt');
+    return count;
+}
+async function openCriterionDeletion(criterion) {
+    if (deleteBusy || !criteriaReady) return;
+    const team = availableCriterionTeams.find(t => t.id === criterion.team_id);
+    if (!team) return;
+    const version = ++deleteVersion;
+    deletingCriterion = {...criterion};
+    deleteReady = false;
+    delEl('deleteCriterionForm').reset();
+    delEl('deleteCriterionName').textContent = criterion.name;
+    delEl('deleteCriterionTeam').textContent = `${team.name} - ${team.season}`;
+    delEl('deleteCriterionCount').textContent = '-';
+    delEl('deleteCriterionConfirmArea').hidden = true;
+    delEl('deleteCriterionConfirmation').disabled = true;
+    deleteCriterionMessage('Historische scores controleren...', 'info');
+    syncDeleteCriterionButton();
+    bootstrap.Modal.getOrCreateInstance(delEl('deleteCriterionModal')).show();
+    try {
+        const count = await countCriterionScores(criterion.id);
+        if (version !== deleteVersion) return;
+        delEl('deleteCriterionCount').textContent = count;
+        deleteReady = count === 0;
+        delEl('deleteCriterionConfirmArea').hidden = !deleteReady;
+        delEl('deleteCriterionConfirmation').disabled = !deleteReady;
+        deleteCriterionMessage(deleteReady ? 'Geen zichtbare gekoppelde scores. Verwijderen is mogelijk.' : 'Verwijderen niet toegestaan. Deactiveer dit criterium om historische scores te behouden.', deleteReady ? 'success' : 'danger');
+    } catch (error) {
+        if (version !== deleteVersion) return;
+        console.error('Scorecontrole mislukt:', error);
+        deleteCriterionMessage('Veiligheidscontrole mislukt. Verwijderen is geblokkeerd.', 'danger');
+    }
+    syncDeleteCriterionButton();
+}
+function initializeCriterionDeletion() {
+    const modal = delEl('deleteCriterionModal');
+    delEl('deleteCriterionConfirmation').addEventListener('input', syncDeleteCriterionButton);
+    modal.addEventListener('hide.bs.modal', event => { if (deleteBusy) event.preventDefault(); });
+    modal.addEventListener('hidden.bs.modal', () => { ++deleteVersion; deletingCriterion = null; deleteReady = false; syncDeleteCriterionButton(); });
+    delEl('deleteCriterionForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!deleteReady || deleteBusy || !deletingCriterion || delEl('deleteCriterionConfirmation').value !== deletingCriterion.name) return;
+        const criterion = {...deletingCriterion};
+        deleteBusy = true;
+        syncDeleteCriterionButton();
+        delEl('deleteCriterionConfirmation').disabled = true;
+        let success = false;
+        try {
+            const user = await requireAuth();
+            if (!user) return;
+            const count = await countCriterionScores(criterion.id);
+            delEl('deleteCriterionCount').textContent = count;
+            if (count !== 0) {
+                deleteCriterionMessage('Er zijn inmiddels scores gekoppeld. Verwijderen is geblokkeerd.', 'danger');
+                return;
+            }
+            const {data,error} = await supabaseClient.from('criteria').delete().eq('id',criterion.id).eq('team_id',criterion.team_id).eq('name',criterion.name).select('id').single();
+            if (error) throw error;
+            if (!data || data.id !== criterion.id) throw new Error('Verwijdering niet bevestigd');
+            success = true;
+        } catch (error) {
+            console.error('Criterium verwijderen mislukt:',error);
+            deleteCriterionMessage(error.code === '23503' ? 'Historische scores beschermen dit criterium. Deactiveer het in plaats daarvan.' : 'Verwijdering niet bevestigd. Sluit het venster en controleer het overzicht.', 'danger');
+        } finally {
+            deleteBusy = false;
+            deleteReady = false;
+            syncDeleteCriterionButton();
+            if (success) {
+                bootstrap.Modal.getOrCreateInstance(modal).hide();
+                showMessage(`Criterium "${criterion.name}" is verwijderd.`, 'success');
+            }
+            await loadCriteria();
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const addButton = document.getElementById('addCriterionButton');
     addButton.disabled = true;
@@ -439,6 +533,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!user) return;
         initializeCriterionForm();
         initializeCriterionEditor();
+        initializeCriterionDeletion();
         initializeCriterionFilters();
         await loadCriterionTeams(user);
         await loadCriteria();
