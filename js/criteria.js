@@ -200,6 +200,10 @@ function renderCriteria(criteria) {
             <p class="criterion-description mb-0" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
             <div class="mt-auto pt-3 border-top">
                 <div class="criterion-order stat-label mb-3"></div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input criterion-active-switch" type="checkbox" role="switch">
+                    <label class="form-check-label criterion-active-label">Actief criterium</label>
+                </div>
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-outline-light flex-fill edit-criterion-button"><i class="bi bi-pencil me-1"></i>Wijzigen</button>
                     <button type="button" class="btn btn-outline-secondary flex-fill" disabled><i class="bi bi-trash me-1"></i>Verwijderen</button>
@@ -214,9 +218,43 @@ function renderCriteria(criteria) {
         status.textContent = criterion.active ? 'Actief' : 'Inactief';
         status.classList.add(criterion.active ? 'text-bg-success' : 'text-bg-secondary');
         column.querySelector('.edit-criterion-button').addEventListener('click', () => openCriterionEditor(criterion));
+        const toggle = column.querySelector('.criterion-active-switch');
+        toggle.id = 'criterion-active-' + criterion.id;
+        toggle.checked = criterion.active;
+        toggle.disabled = statusSaving;
+        column.querySelector('.criterion-active-label').htmlFor = toggle.id;
+        toggle.addEventListener('change', () => changeCriterionStatus(criterion, toggle));
         grid.appendChild(column);
     }
     container.appendChild(grid);
+}
+
+let statusSaving = false;
+
+async function changeCriterionStatus(criterion, toggle) {
+    const next = toggle.checked;
+    toggle.checked = criterion.active;
+    if (statusSaving || !criteriaReady || next === criterion.active) return;
+    if (!next && !window.confirm(`Criterium "${criterion.name}" deactiveren? Historische scores blijven behouden.`)) return;
+    statusSaving = true;
+    document.querySelectorAll('.criterion-active-switch').forEach(el => el.disabled = true);
+    try {
+        const user = await requireAuth();
+        if (!user) return;
+        const { data, error } = await supabaseClient.from('criteria')
+            .update({ active: next })
+            .eq('id', criterion.id).eq('team_id', criterion.team_id)
+            .eq('active', criterion.active).select('id').single();
+        if (error) throw error;
+        if (!data) throw new Error('Geen criterium bijgewerkt');
+        showMessage(`Criterium "${criterion.name}" is ${next ? 'geactiveerd' : 'gedeactiveerd'}.`, 'success');
+    } catch (error) {
+        console.error('Status wijzigen mislukt:', error);
+        showMessage('Statuswijziging kon niet worden bevestigd. Controleer de actuele status.', 'danger');
+    } finally {
+        statusSaving = false;
+        await loadCriteria();
+    }
 }
 
 function showCriteriaState(title, description) {
