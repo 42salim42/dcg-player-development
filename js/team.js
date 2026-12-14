@@ -926,6 +926,31 @@ function initializeDeleteTeamForm(user) {
 
 }
 // Teamdetailpagina initialiseren
+async function loadTeamCriteria(teamId) {
+    const container = document.getElementById('teamCriteriaContainer');
+    container.textContent = 'Criteria laden...';
+    try {
+        const {data, error} = await supabaseClient.from('criteria')
+            .select('id,name,category,active,sort_order').eq('team_id', teamId)
+            .order('sort_order').order('name').order('id').limit(6);
+        if (error) throw error;
+        container.replaceChildren();
+        if (!data.length) { container.textContent = 'Nog geen criteria.'; return; }
+        for (const criterion of data.slice(0,5)) {
+            const card = document.createElement('div');
+            card.className = 'stat-card d-flex align-items-center gap-3 mb-2';
+            const icon = document.createElement('i'); icon.className = 'bi bi-clipboard-check stat-icon';
+            const info = document.createElement('div'); info.className = 'flex-grow-1';
+            const name = document.createElement('div'); name.className = 'fw-bold'; name.textContent = criterion.name;
+            const category = document.createElement('div'); category.className = 'stat-label'; category.textContent = criterion.category || 'Geen categorie';
+            info.append(name, category);
+            const badge = document.createElement('span'); badge.className = 'badge ' + (criterion.active ? 'bg-success' : 'bg-secondary'); badge.textContent = criterion.active ? 'Actief' : 'Inactief';
+            card.append(icon, info, badge); container.append(card);
+        }
+        if (data.length > 5) { const note = document.createElement('p'); note.className = 'stat-label'; note.textContent = 'Bekijk alle criteria via de knop hieronder.'; container.append(note); }
+    } catch (error) { console.error(error); container.textContent = 'Criteria konden niet worden geladen.'; }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
 
     try {
@@ -952,6 +977,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Eerst team en toegangsrechten controleren
         await loadTeamDetails(teamId, user);
+        const criteriaUrl = 'criteria.html?team=' + encodeURIComponent(teamId);
+        for (const id of ['manageCriteriaLink','allTeamCriteriaLink']) {
+            const link = document.getElementById(id);
+            link.href = criteriaUrl; link.removeAttribute('aria-disabled'); link.classList.remove('menu-disabled');
+        }
+        const addCriterion = document.getElementById('addTeamCriterionButton');
+        addCriterion.disabled = false;
+        addCriterion.addEventListener('click', () => { location.href = criteriaUrl + '&add=1'; });
 
         const addPlayerButton = document.getElementById('addPlayerButton');
         addPlayerButton.addEventListener('click', () => {
@@ -969,7 +1002,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             loadTeamStatistics(teamId),
 
-            loadTeamPlayers(teamId)
+            loadTeamPlayers(teamId),
+            loadTeamCriteria(teamId)
 
         ]);
 
