@@ -225,6 +225,54 @@
         </div>
     </div>
 
+    <!-- Formulier criterium wijzigen -->
+    <div class="modal fade" id="editCriterionModal" tabindex="-1" aria-labelledby="editCriterionModalLabel" aria-hidden="true" data-bs-theme="dark">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content" style="background:#1e1e28;border:1px solid #30303c;border-radius:16px;">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editCriterionModalLabel"><i class="bi bi-pencil-square text-dcg me-2"></i>Criterium wijzigen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+                </div>
+                <form id="editCriterionForm" class="d-flex flex-column overflow-hidden" style="min-height:0;">
+                    <div class="modal-body" style="min-height:0;overflow-y:auto;">
+                        <div id="editCriterionMessage" role="status"></div>
+                        <div id="editCriterionHistory" class="alert alert-warning" role="status" hidden></div>
+                        <div class="mb-3">
+                            <label for="editCriterionTeam" class="form-label">Team *</label>
+                            <input id="editCriterionTeam" class="form-control" type="text" readonly><div class="form-text">Het team kan niet worden gewijzigd.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCriterionName" class="form-label">Naam criterium *</label>
+                            <input id="editCriterionName" class="form-control" type="text" maxlength="100" required placeholder="Bijvoorbeeld: Balcontrole">
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCriterionCategory" class="form-label">Categorie</label>
+                            <select id="editCriterionCategory" class="form-select"><option value="">Geen categorie</option><option>Techniek</option><option>Tactiek</option><option>Fysiek</option><option>Mentaal</option><option>Overig</option></select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCriterionDescription" class="form-label">Omschrijving</label>
+                            <textarea id="editCriterionDescription" class="form-control" rows="3" maxlength="1000" placeholder="Wat wordt er beoordeeld?"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCriterionSortOrder" class="form-label">Sorteervolgorde *</label>
+                            <input id="editCriterionSortOrder" class="form-control" type="number" min="0" max="2147483647" step="1" value="0" required>
+                            <div class="form-text">Een lager getal wordt eerder weergegeven.</div>
+                        </div>
+                        <div class="form-check form-switch mb-3">
+                            <input id="editCriterionActive" class="form-check-input" type="checkbox" role="switch" checked>
+                            <label for="editCriterionActive" class="form-check-label">Actief</label>
+                        </div>
+                        <p class="stat-label mb-0">* Verplichte velden.</p>
+                    </div>
+                    <div class="modal-footer flex-shrink-0">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button>
+                        <button type="submit" id="saveEditedCriterionButton" class="btn btn-dcg" disabled><i class="bi bi-floppy me-1"></i>Wijzigingen opslaan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <footer class="container text-center py-4">
 
         <div class="footer-text">
