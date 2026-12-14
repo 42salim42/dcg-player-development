@@ -951,6 +951,31 @@ async function loadTeamCriteria(teamId) {
     } catch (error) { console.error(error); container.textContent = 'Criteria konden niet worden geladen.'; }
 }
 
+async function loadTeamBlocks(teamId) {
+    const container = document.getElementById('teamBlocksContainer');
+    container.textContent = 'Ontwikkelblokken laden...';
+    try {
+        const {data, error} = await supabaseClient.from('development_blocks')
+            .select('id,name,start_date,end_date,active').eq('team_id', teamId)
+            .order('start_date').order('name').order('id').limit(6);
+        if (error) throw error;
+        container.replaceChildren();
+        if (!data.length) { container.textContent = 'Nog geen ontwikkelblokken.'; return; }
+        for (const criterion of data.slice(0,5)) {
+            const card = document.createElement('div');
+            card.className = 'stat-card d-flex align-items-center gap-3 mb-2';
+            const icon = document.createElement('i'); icon.className = 'bi bi-calendar3 stat-icon';
+            const info = document.createElement('div'); info.className = 'flex-grow-1';
+            const name = document.createElement('div'); name.className = 'fw-bold'; name.textContent = criterion.name;
+            const category = document.createElement('div'); category.className = 'stat-label'; category.textContent = [criterion.start_date, criterion.end_date].map(d => d ? d.split('-').reverse().join('-') : '–').join(' t/m ');
+            info.append(name, category);
+            const badge = document.createElement('span'); badge.className = 'badge ' + (criterion.active ? 'bg-success' : 'bg-secondary'); badge.textContent = criterion.active ? 'Actief' : 'Inactief';
+            card.append(icon, info, badge); container.append(card);
+        }
+        if (data.length > 5) { const note = document.createElement('p'); note.className = 'stat-label'; note.textContent = 'Bekijk alle ontwikkelblokken via de knop hieronder.'; container.append(note); }
+    } catch (error) { console.error(error); container.textContent = 'Ontwikkelblokken konden niet worden geladen.'; }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
 
     try {
@@ -977,6 +1002,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Eerst team en toegangsrechten controleren
         await loadTeamDetails(teamId, user);
+        const blocksUrl = 'ontwikkelblokken.html?team=' + encodeURIComponent(teamId);
+        for (const id of ['manageBlocksLink','allTeamBlocksLink']) {
+            const link = document.getElementById(id);
+            link.href = blocksUrl; link.removeAttribute('aria-disabled'); link.classList.remove('menu-disabled');
+        }
+        const addBlock = document.getElementById('addTeamBlockButton');
+        addBlock.disabled = false;
+        addBlock.addEventListener('click', () => { location.href = blocksUrl + '&add=1'; });
         const criteriaUrl = 'criteria.html?team=' + encodeURIComponent(teamId);
         for (const id of ['manageCriteriaLink','allTeamCriteriaLink']) {
             const link = document.getElementById(id);
@@ -1003,7 +1036,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             loadTeamStatistics(teamId),
 
             loadTeamPlayers(teamId),
-            loadTeamCriteria(teamId)
+            loadTeamCriteria(teamId),
+            loadTeamBlocks(teamId)
 
         ]);
 
