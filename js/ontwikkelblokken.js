@@ -148,6 +148,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!user) return;
         initializeBlockForm();
         initializeBlockFilters();
+        initializeBlockEdit();
         await loadBlockTeams(user);
         await loadBlocks();
     } catch (error) {
@@ -189,7 +190,9 @@ function renderBlockOverview(blocks) {
         const actions = blockNode('div', 'd-flex flex-wrap gap-2 border-top pt-3');
         for (const label of ['Wijzigen', block.active ? 'Deactiveren' : 'Activeren', 'Verwijderen']) {
             const button = blockNode('button', 'btn btn-sm btn-outline-secondary', label);
-            button.type = 'button'; button.disabled = true; actions.append(button);
+            button.type = 'button'; button.disabled = label !== 'Wijzigen';
+            if (label === 'Wijzigen') { button.className = 'btn btn-sm btn-outline-light'; button.addEventListener('click', () => openBlockEdit(block)); }
+            actions.append(button);
         }
         card.append(actions); col.append(card); grid.append(col);
     }
@@ -260,5 +263,85 @@ function initializeBlockFilters() {
     blockElement('resetFiltersButton').addEventListener('click', () => {
         for (const id of ['searchBlock', 'statusFilter', 'periodFilter']) blockElement(id).value = '';
         applyBlockFilters();
+    });
+}
+
+let editingBlock = null;
+function updateEditBlockDuration() {
+    const start = blockElement('editBlockStartDate');
+    const end = blockElement('editBlockEndDate');
+    const duration = blockElement('editBlockDuration');
+    end.min = start.value;
+    end.setCustomValidity('');
+    const invalid = start.value && end.value && end.value < start.value;
+    duration.classList.toggle('text-danger', !!invalid);
+    duration.classList.toggle('text-pink', !invalid);
+    if (invalid) end.setCustomValidity('De einddatum mag niet vóór de begindatum liggen.');
+    duration.textContent = invalid ? end.validationMessage : !start.value || !end.value ? 'Selecteer beide datums.' : `Duur ontwikkelblok: ${Math.round((end.valueAsNumber-start.valueAsNumber)/86400000)+1} dag(en)`;
+}
+function openBlockEdit(block) {
+    editingBlock = block;
+    const team = availableBlockTeams.find(t => t.id === block.team_id);
+    if (!team) return;
+    blockElement('editBlockTeam').replaceChildren(new Option(`${team.name} – ${team.season}`, team.id));
+    blockElement('editBlockName').value = block.name;
+    blockElement('editBlockStartDate').value = block.start_date;
+    blockElement('editBlockEndDate').value = block.end_date;
+    blockElement('editBlockActive').checked = block.active;
+    blockElement('editBlockMessage').replaceChildren();
+    const warning = blockElement('editBlockWarning');
+    warning.hidden = !(block.evaluations?.[0]?.count > 0);
+    warning.textContent = 'Dit blok heeft gekoppelde evaluaties. Wijzigingen zijn ook zichtbaar bij historische evaluaties. De evaluaties blijven behouden.';
+    blockElement('saveEditedBlockButton').disabled = false;
+    updateEditBlockDuration();
+    bootstrap.Modal.getOrCreateInstance(blockElement('editBlockModal')).show();
+}
+function initializeBlockEdit() {
+    const form = blockElement('editBlockForm');
+    const modal = blockElement('editBlockModal');
+    const button = blockElement('saveEditedBlockButton');
+    let saving = false;
+    const fail = text => blockElement('editBlockMessage').replaceChildren(blockNode('div','alert alert-danger',text));
+    for (const id of ['editBlockStartDate','editBlockEndDate']) {
+        blockElement(id).addEventListener('input',updateEditBlockDuration);
+        blockElement(id).addEventListener('change',updateEditBlockDuration);
+    }
+    modal.addEventListener('hide.bs.modal', e => { if (saving) e.preventDefault(); });
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (saving || !editingBlock) return;
+        blockElement('editBlockMessage').replaceChildren();
+        updateEditBlockDuration();
+        const name = blockElement('editBlockName').value.trim();
+        const start_date = blockElement('editBlockStartDate').value;
+        const end_date = blockElement('editBlockEndDate').value;
+        const active = blockElement('editBlockActive').checked;
+        if (!name || name.length > 100) return fail('Vul een naam van 1 tot 100 tekens in.');
+        if (!start_date || !end_date || end_date < start_date || !form.reportValidity()) return fail('Controleer de datums.');
+        const block = editingBlock;
+        saving = true;
+        const controls = Array.from(form.elements);
+        const previous = controls.map(c => c.disabled);
+        controls.forEach(c => c.disabled = true);
+        button.textContent = 'Opslaan...';
+        let saved = false;
+        try {
+            const {data,error} = await supabaseClient.from('development_blocks').update({name,start_date,end_date,active}).eq('id',block.id).eq('team_id',block.team_id).select('id').single();
+            if (error) throw error;
+            if (!data) throw new Error('Geen record gewijzigd');
+            saved = true;
+        } catch(error) {
+            console.error('Ontwikkelblok wijzigen:',error);
+            fail(error.code === '23505' ? 'Een ontwikkelblok met deze naam bestaat al binnen dit team.' : 'Wijzigen kon niet worden bevestigd. Controleer de gegevens en probeer opnieuw.');
+        } finally {
+            saving = false;
+            controls.forEach((c,i) => c.disabled = previous[i]);
+            button.textContent = 'Opslaan';
+        }
+        if (saved) {
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+            showMessage('Ontwikkelblok succesvol gewijzigd.','success');
+            await loadBlocks();
+        }
     });
 }
