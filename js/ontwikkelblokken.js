@@ -152,6 +152,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         initializeBlockDelete();
         await loadBlockTeams(user);
         await loadBlocks();
+        const params = new URLSearchParams(location.search);
+        const requested = params.get('team');
+        if (availableBlockTeams.some(team => team.id === requested)) {
+            const back = blockElement('backLink');
+            back.href = 'team.html?id=' + encodeURIComponent(requested);
+            back.textContent = '← Terug naar team';
+            if (params.get('add') === '1') {
+                params.delete('add');
+                history.replaceState(null, '', location.pathname + '?' + params.toString());
+                bootstrap.Modal.getOrCreateInstance(blockElement('addBlockModal')).show();
+            }
+        }
     } catch (error) {
         console.error('Ontwikkelblokken initialiseren:', error);
         showMessage('De teams konden niet worden geladen. Probeer de pagina opnieuw te laden.', 'danger');
