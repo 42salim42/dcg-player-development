@@ -57,7 +57,7 @@ function updateBlockDuration() {
 }
 
 function initializeBlockForm() {
-    blockElement('teamSelect').addEventListener('change', updateBlockTeamSelection);
+    blockElement('teamSelect').addEventListener('change', () => { updateBlockTeamSelection(); loadBlocks(); });
     blockElement('addBlockModal').addEventListener('show.bs.modal', () => {
         blockElement('addBlockForm').reset();
         blockElement('addBlockMessage').replaceChildren();
@@ -137,6 +137,7 @@ function initializeBlockSave() {
             updateBlockTeamSelection();
             bootstrap.Modal.getOrCreateInstance(modal).hide();
             showMessage('Ontwikkelblok succesvol toegevoegd.', 'success');
+            await loadBlocks();
         }
     });
 }
@@ -147,8 +148,74 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!user) return;
         initializeBlockForm();
         await loadBlockTeams(user);
+        await loadBlocks();
     } catch (error) {
         console.error('Ontwikkelblokken initialiseren:', error);
         showMessage('De teams konden niet worden geladen. Probeer de pagina opnieuw te laden.', 'danger');
     }
 });
+
+
+let blockLoadVersion = 0;
+function blockNode(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+function blockDateLabel(value) {
+    return value.split('-').reverse().join('-');
+}
+function renderBlockOverview(blocks) {
+    const container = blockElement('blocksContainer');
+    container.replaceChildren();
+    blockElement('blockCount').textContent = blocks.length;
+    blockElement('activeBlockCount').textContent = blocks.filter(b => b.active).length;
+    blockElement('inactiveBlockCount').textContent = blocks.filter(b => !b.active).length;
+    blockElement('blockResultsCount').textContent = `${blocks.length} ontwikkelblokken gevonden`;
+    if (!blocks.length) {
+        container.append(blockNode('div', 'panel text-center text-secondary', 'Nog geen ontwikkelblokken voor dit team.'));
+        return;
+    }
+    const grid = blockNode('div', 'row g-3');
+    for (const block of blocks) {
+        const col = blockNode('div', 'col-12 col-md-6');
+        const card = blockNode('article', 'panel');
+        const header = blockNode('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3');
+        header.append(blockNode('h2', 'h5 mb-0 text-break', block.name), blockNode('span', `badge ${block.active ? 'text-bg-success' : 'text-bg-secondary'}`, block.active ? 'Actief' : 'Inactief'));
+        const days = Math.round((Date.parse(block.end_date) - Date.parse(block.start_date)) / 86400000) + 1;
+        card.append(header,
+            blockNode('p', 'mb-2', `${blockDateLabel(block.start_date)} t/m ${blockDateLabel(block.end_date)}`),
+            blockNode('p', 'text-secondary mb-2', `Duur: ${days} ${days === 1 ? 'dag' : 'dagen'}`),
+            blockNode('p', 'text-secondary mb-3', `${block.evaluations?.[0]?.count ?? 0} gekoppelde evaluaties`));
+        const actions = blockNode('div', 'd-flex flex-wrap gap-2 border-top pt-3');
+        for (const label of ['Wijzigen', block.active ? 'Deactiveren' : 'Activeren', 'Verwijderen']) {
+            const button = blockNode('button', 'btn btn-sm btn-outline-secondary', label);
+            button.type = 'button'; button.disabled = true; actions.append(button);
+        }
+        card.append(actions); col.append(card); grid.append(col);
+    }
+    container.append(grid);
+}
+async function loadBlocks() {
+    const version = ++blockLoadVersion;
+    const teamId = blockElement('teamSelect').value;
+    const container = blockElement('blocksContainer');
+    for (const id of ['blockCount','activeBlockCount','inactiveBlockCount']) blockElement(id).textContent = '-';
+    blockElement('blockResultsCount').textContent = '';
+    container.replaceChildren(blockNode('div', 'panel text-center text-secondary', 'Selecteer een team om ontwikkelblokken te bekijken.'));
+    if (!availableBlockTeams.some(t => t.id === teamId)) return;
+    container.replaceChildren(blockNode('div', 'panel text-center text-secondary', 'Ontwikkelblokken laden...'));
+    try {
+        const { data, error } = await supabaseClient.from('development_blocks')
+            .select('id,team_id,name,start_date,end_date,active,evaluations(count)')
+            .eq('team_id', teamId).order('start_date').order('name');
+        if (version !== blockLoadVersion) return;
+        if (error) throw error;
+        renderBlockOverview(data || []);
+    } catch (error) {
+        if (version !== blockLoadVersion) return;
+        console.error('Ontwikkelblokken laden:', error);
+        container.replaceChildren(blockNode('div', 'panel text-danger', 'Ontwikkelblokken konden niet worden geladen. Probeer opnieuw.'));
+    }
+}
