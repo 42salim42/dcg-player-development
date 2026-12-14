@@ -358,7 +358,7 @@
 
             <div class="col-6 col-lg-3">
 
-                <div class="menu-card menu-disabled">
+                <a id="manageBlocksLink" class="menu-card menu-disabled" aria-disabled="true">
 
                     <i class="bi bi-calendar3 stat-icon"></i>
 
@@ -370,7 +370,7 @@
                         Beheer ontwikkelperiodes.
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
@@ -446,6 +446,12 @@
         </div>
         <div id="teamCriteriaContainer" aria-live="polite"></div>
         <a id="allTeamCriteriaLink" class="btn btn-outline-light mt-3" aria-disabled="true">Alle criteria bekijken <i class="bi bi-arrow-right"></i></a>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 mb-3">
+            <h3 class="section-title m-0">Ontwikkelblokken</h3>
+            <button id="addTeamBlockButton" class="btn btn-dcg" disabled><i class="bi bi-plus-lg"></i> Ontwikkelblok toevoegen</button>
+        </div>
+        <div id="teamBlocksContainer" aria-live="polite"></div>
+        <a id="allTeamBlocksLink" class="btn btn-outline-light mt-3" aria-disabled="true">Alle ontwikkelblokken bekijken <i class="bi bi-arrow-right"></i></a>
     </main>
     <!-- Modal team wijzigen -->
 
