@@ -147,6 +147,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const user = await requireAuth();
         if (!user) return;
         initializeBlockForm();
+        initializeBlockFilters();
         await loadBlockTeams(user);
         await loadBlocks();
     } catch (error) {
@@ -169,12 +170,9 @@ function blockDateLabel(value) {
 function renderBlockOverview(blocks) {
     const container = blockElement('blocksContainer');
     container.replaceChildren();
-    blockElement('blockCount').textContent = blocks.length;
-    blockElement('activeBlockCount').textContent = blocks.filter(b => b.active).length;
-    blockElement('inactiveBlockCount').textContent = blocks.filter(b => !b.active).length;
     blockElement('blockResultsCount').textContent = `${blocks.length} ontwikkelblokken gevonden`;
     if (!blocks.length) {
-        container.append(blockNode('div', 'panel text-center text-secondary', 'Nog geen ontwikkelblokken voor dit team.'));
+        container.append(blockNode('div', 'panel text-center text-secondary', allTeamBlocks.length ? 'Geen ontwikkelblokken gevonden met deze filters.' : 'Nog geen ontwikkelblokken voor dit team.'));
         return;
     }
     const grid = blockNode('div', 'row g-3');
@@ -199,6 +197,8 @@ function renderBlockOverview(blocks) {
 }
 async function loadBlocks() {
     const version = ++blockLoadVersion;
+    allTeamBlocks = [];
+    setBlockFiltersEnabled(false);
     const teamId = blockElement('teamSelect').value;
     const container = blockElement('blocksContainer');
     for (const id of ['blockCount','activeBlockCount','inactiveBlockCount']) blockElement(id).textContent = '-';
@@ -212,10 +212,53 @@ async function loadBlocks() {
             .eq('team_id', teamId).order('start_date').order('name');
         if (version !== blockLoadVersion) return;
         if (error) throw error;
-        renderBlockOverview(data || []);
+        allTeamBlocks = data || [];
+        blockElement('blockCount').textContent = allTeamBlocks.length;
+        blockElement('activeBlockCount').textContent = allTeamBlocks.filter(b => b.active).length;
+        blockElement('inactiveBlockCount').textContent = allTeamBlocks.filter(b => !b.active).length;
+        setBlockFiltersEnabled(true);
+        applyBlockFilters();
     } catch (error) {
         if (version !== blockLoadVersion) return;
         console.error('Ontwikkelblokken laden:', error);
         container.replaceChildren(blockNode('div', 'panel text-danger', 'Ontwikkelblokken konden niet worden geladen. Probeer opnieuw.'));
     }
+}
+
+
+let allTeamBlocks = [];
+function setBlockFiltersEnabled(enabled) {
+    for (const id of ['searchBlock', 'statusFilter', 'periodFilter', 'resetFiltersButton']) {
+        blockElement(id).disabled = !enabled;
+    }
+}
+function localBlockToday() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+}
+function applyBlockFilters() {
+    const search = blockElement('searchBlock').value.trim().toLocaleLowerCase('nl-NL');
+    const status = blockElement('statusFilter').value;
+    const period = blockElement('periodFilter').value;
+    const today = localBlockToday();
+    const filtered = allTeamBlocks.filter(block => {
+        if (!block.name.toLocaleLowerCase('nl-NL').includes(search)) return false;
+        if (status === 'active' && !block.active) return false;
+        if (status === 'inactive' && block.active) return false;
+        if (period === 'past' && !(block.end_date < today)) return false;
+        if (period === 'current' && !(block.start_date <= today && today <= block.end_date)) return false;
+        if (period === 'future' && !(block.start_date > today)) return false;
+        return true;
+    });
+    renderBlockOverview(filtered);
+}
+function initializeBlockFilters() {
+    blockElement('searchBlock').addEventListener('input', applyBlockFilters);
+    for (const id of ['statusFilter', 'periodFilter']) {
+        blockElement(id).addEventListener('change', applyBlockFilters);
+    }
+    blockElement('resetFiltersButton').addEventListener('click', () => {
+        for (const id of ['searchBlock', 'statusFilter', 'periodFilter']) blockElement(id).value = '';
+        applyBlockFilters();
+    });
 }
