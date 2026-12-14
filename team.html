@@ -340,7 +340,7 @@
 
             <div class="col-6 col-lg-3">
 
-                <div class="menu-card menu-disabled">
+                <a id="manageCriteriaLink" class="menu-card menu-disabled" aria-disabled="true">
 
                     <i class="bi bi-list-check stat-icon"></i>
 
@@ -352,7 +352,7 @@
                         Beheer evaluatiecriteria.
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
@@ -440,6 +440,12 @@
 
         </div>
 
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 mb-3">
+            <h3 class="section-title m-0">Criteria</h3>
+            <button id="addTeamCriterionButton" class="btn btn-dcg" disabled><i class="bi bi-plus-lg"></i> Criterium toevoegen</button>
+        </div>
+        <div id="teamCriteriaContainer" aria-live="polite"></div>
+        <a id="allTeamCriteriaLink" class="btn btn-outline-light mt-3" aria-disabled="true">Alle criteria bekijken <i class="bi bi-arrow-right"></i></a>
     </main>
     <!-- Modal team wijzigen -->
 
