@@ -1,1 +1,70 @@
-
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ontwikkelblokken | DCG Player Development</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+<style>
+:root { --pink:#ec4899; --background:#111117; --card:#1e1e28; --muted:#a1a1b0; }
+body { background:var(--background); color:white; min-height:100vh; }
+.navbar { background:#191920; border-bottom:2px solid var(--pink); }
+.brand-logo { width:48px; height:48px; object-fit:contain; }
+.panel,.stat-card { background:var(--card); border:1px solid #30303c; border-radius:16px; padding:20px; height:100%; }
+.stat-icon,.text-pink { color:var(--pink); }
+.stat-number { font-size:clamp(22px,4vw,32px); font-weight:700; }
+.stat-label { color:var(--muted); font-size:13px; }
+.btn-dcg { background:var(--pink); color:#fff; }
+.btn-dcg:hover { background:#be185d; color:#fff; }
+.form-control,.form-select { background-color:#292933; border-color:#454550; color:white; }
+.form-control:focus,.form-select:focus { background-color:#292933; color:white; border-color:var(--pink); box-shadow:0 0 0 .2rem #ec489933; }
+.modal-content { background:var(--card); border:1px solid #30303c; border-radius:16px; }
+.modal-body { overflow-y:auto; min-height:0; }
+.modal-footer { flex-shrink:0; }
+@media(max-width:576px){.stat-card{padding:12px 8px}.stat-label{font-size:11px}.brand-logo{width:38px;height:38px}}
+</style>
+</head>
+<body data-bs-theme="dark" style="visibility:hidden">
+<nav class="navbar"><div class="container"><a class="navbar-brand d-flex align-items-center gap-2 text-white" href="index.html"><img src="assets/logo.png" class="brand-logo" alt="DCG"><span class="fs-6">DCG Player Development</span></a></div></nav>
+<main class="container py-4">
+<a id="backLink" href="index.html" class="text-pink text-decoration-none"><i class="bi bi-arrow-left"></i> Terug naar dashboard</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 my-4"><div><h1 class="h3 mb-1">Ontwikkelblokken</h1><p class="text-secondary mb-0">Beheer de ontwikkelperiodes van jouw team.</p></div><button id="addBlockButton" class="btn btn-dcg" data-bs-toggle="modal" data-bs-target="#addBlockModal" disabled><i class="bi bi-plus-lg"></i> Ontwikkelblok toevoegen</button></div>
+<div id="messageContainer" role="status" aria-live="polite"></div>
+<div class="panel mb-3"><label for="teamSelect" class="form-label">Team selecteren</label><select id="teamSelect" class="form-select" disabled><option value="">Selecteer een team</option></select></div>
+<div class="row g-2 mb-4">
+<div class="col-4"><div class="stat-card"><i class="bi bi-calendar-range stat-icon fs-4"></i><div id="blockCount" class="stat-number">-</div><div class="stat-label">Blokken</div></div></div>
+<div class="col-4"><div class="stat-card"><i class="bi bi-check-circle stat-icon fs-4"></i><div id="activeBlockCount" class="stat-number">-</div><div class="stat-label">Actief</div></div></div>
+<div class="col-4"><div class="stat-card"><i class="bi bi-pause-circle stat-icon fs-4"></i><div id="inactiveBlockCount" class="stat-number">-</div><div class="stat-label">Inactief</div></div></div>
+</div>
+<section class="panel mb-3" aria-label="Filters"><div class="row g-3 align-items-end">
+<div class="col-12 col-md-5"><label for="searchBlock" class="form-label">Zoeken</label><input id="searchBlock" class="form-control" placeholder="Zoek een ontwikkelblok..." disabled></div>
+<div class="col-6 col-md-3"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select" disabled><option value="">Alle statussen</option><option value="active">Actief</option><option value="inactive">Inactief</option></select></div>
+<div class="col-6 col-md-3"><label for="periodFilter" class="form-label">Periode</label><select id="periodFilter" class="form-select" disabled><option value="">Alle periodes</option><option value="past">Afgelopen</option><option value="current">Lopend</option><option value="future">Toekomstig</option></select></div>
+<div class="col-12 col-md-1"><button id="resetFiltersButton" class="btn btn-outline-secondary w-100" title="Filters wissen" aria-label="Filters wissen" disabled><i class="bi bi-arrow-counterclockwise"></i></button></div>
+</div></section>
+<p id="blockResultsCount" class="text-secondary small" aria-live="polite"></p>
+<div id="blocksContainer" aria-live="polite"><div class="panel text-center text-secondary py-5"><i class="bi bi-calendar-range fs-1"></i><p class="mt-3 mb-0">Selecteer een team om ontwikkelblokken te bekijken.</p></div></div>
+</main>
+<div class="modal fade" id="addBlockModal" tabindex="-1" aria-labelledby="addBlockTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+<div class="modal-header"><h2 class="modal-title h5" id="addBlockTitle">Ontwikkelblok toevoegen</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button></div>
+<form id="addBlockForm" class="d-flex flex-column overflow-hidden" style="min-height:0"><div class="modal-body">
+<div id="addBlockMessage" role="alert"></div>
+<div class="mb-3"><label for="blockTeam" class="form-label">Team *</label><select id="blockTeam" class="form-select" required><option value="">Selecteer een team</option></select></div>
+<div class="mb-3"><label for="blockName" class="form-label">Naam ontwikkelblok *</label><input id="blockName" class="form-control" required maxlength="100" placeholder="Bijv. Blok 1 – Nulmeting"></div>
+<div class="row g-3 mb-3"><div class="col-12 col-sm-6"><label for="blockStartDate" class="form-label">Begindatum *</label><input type="date" id="blockStartDate" class="form-control" required></div><div class="col-12 col-sm-6"><label for="blockEndDate" class="form-label">Einddatum *</label><input type="date" id="blockEndDate" class="form-control" required></div></div>
+<div id="blockDuration" class="text-pink mb-3" aria-live="polite">Selecteer beide datums.</div>
+<div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="blockActive" checked><label class="form-check-label" for="blockActive">Ontwikkelblok actief</label></div>
+</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button><button type="submit" id="saveBlockButton" class="btn btn-dcg" disabled>Opslaan</button></div></form>
+</div></div></div>
+<footer class="container py-4 text-center text-secondary small">DCG Player Development</footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/app.js"></script>
+<script src="js/protect.js"></script>
+<script src="js/ontwikkelblokken.js"></script>
+</body>
+</html>
