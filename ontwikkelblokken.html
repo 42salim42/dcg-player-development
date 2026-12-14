@@ -58,6 +58,17 @@ body { background:var(--background); color:white; min-height:100vh; }
 <div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="blockActive" checked><label class="form-check-label" for="blockActive">Ontwikkelblok actief</label></div>
 </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button><button type="submit" id="saveBlockButton" class="btn btn-dcg" disabled>Opslaan</button></div></form>
 </div></div></div>
+<div class="modal fade" id="editBlockModal" tabindex="-1" aria-labelledby="editBlockTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+<div class="modal-header"><h2 class="modal-title h5" id="editBlockTitle">Ontwikkelblok wijzigen</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button></div>
+<form id="editBlockForm" class="d-flex flex-column overflow-hidden" style="min-height:0"><div class="modal-body">
+<div id="editBlockMessage" role="alert"></div><div id="editBlockWarning" class="alert alert-warning" hidden></div>
+<div class="mb-3"><label for="editBlockTeam" class="form-label">Team *</label><select id="editBlockTeam" class="form-select" disabled><option value="">Selecteer een team</option></select></div>
+<div class="mb-3"><label for="editBlockName" class="form-label">Naam ontwikkelblok *</label><input id="editBlockName" class="form-control" required maxlength="100" placeholder="Bijv. Blok 1 – Nulmeting"></div>
+<div class="row g-3 mb-3"><div class="col-12 col-sm-6"><label for="editBlockStartDate" class="form-label">Begindatum *</label><input type="date" id="editBlockStartDate" class="form-control" required></div><div class="col-12 col-sm-6"><label for="editBlockEndDate" class="form-label">Einddatum *</label><input type="date" id="editBlockEndDate" class="form-control" required></div></div>
+<div id="editBlockDuration" class="text-pink mb-3" aria-live="polite">Selecteer beide datums.</div>
+<div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="editBlockActive" checked><label class="form-check-label" for="editBlockActive">Ontwikkelblok actief</label></div>
+</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button><button type="submit" id="saveEditedBlockButton" class="btn btn-dcg" disabled>Opslaan</button></div></form>
+</div></div></div>
 <footer class="container py-4 text-center text-secondary small">DCG Player Development</footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
