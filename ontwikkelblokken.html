@@ -69,6 +69,13 @@ body { background:var(--background); color:white; min-height:100vh; }
 <div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="editBlockActive" checked><label class="form-check-label" for="editBlockActive">Ontwikkelblok actief</label></div>
 </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button><button type="submit" id="saveEditedBlockButton" class="btn btn-dcg" disabled>Opslaan</button></div></form>
 </div></div></div>
+<div class="modal fade" id="deleteBlockModal" tabindex="-1" aria-labelledby="deleteBlockTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+<div class="modal-header"><h2 class="modal-title h5" id="deleteBlockTitle">Ontwikkelblok verwijderen</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button></div>
+<form id="deleteBlockForm" class="d-flex flex-column overflow-hidden" style="min-height:0"><div class="modal-body">
+<div id="deleteBlockMessage" role="alert"></div><p>Ontwikkelblok: <strong id="deleteBlockName"></strong></p><p>Gekoppelde evaluaties: <strong id="deleteBlockCount">-</strong></p><div id="deleteBlockSafety" class="alert alert-warning" role="status"></div>
+<label for="deleteBlockConfirmation" class="form-label">Typ de exacte naam ter bevestiging.</label><input id="deleteBlockConfirmation" class="form-control" autocomplete="off" required disabled>
+</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuleren</button><button type="submit" id="confirmDeleteBlockButton" class="btn btn-danger" disabled>Definitief verwijderen</button></div></form>
+</div></div></div>
 <footer class="container py-4 text-center text-secondary small">DCG Player Development</footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
