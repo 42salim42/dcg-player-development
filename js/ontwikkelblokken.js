@@ -190,8 +190,11 @@ function renderBlockOverview(blocks) {
         const actions = blockNode('div', 'd-flex flex-wrap gap-2 border-top pt-3');
         for (const label of ['Wijzigen', block.active ? 'Deactiveren' : 'Activeren', 'Verwijderen']) {
             const button = blockNode('button', 'btn btn-sm btn-outline-secondary', label);
-            button.type = 'button'; button.disabled = label !== 'Wijzigen';
+            button.type = 'button'; button.disabled = label === 'Verwijderen' || pendingBlockToggles.has(block.id);
             if (label === 'Wijzigen') { button.className = 'btn btn-sm btn-outline-light'; button.addEventListener('click', () => openBlockEdit(block)); }
+            if (label === 'Activeren' || label === 'Deactiveren') {
+                button.addEventListener('click', () => toggleBlockActive(block));
+            }
             actions.append(button);
         }
         card.append(actions); col.append(card); grid.append(col);
@@ -344,4 +347,29 @@ function initializeBlockEdit() {
             await loadBlocks();
         }
     });
+}
+
+
+const pendingBlockToggles = new Set();
+async function toggleBlockActive(block) {
+    if (pendingBlockToggles.has(block.id)) return;
+    if (!availableBlockTeams.some(t => t.id === block.team_id)) return;
+    const active = !block.active;
+    if (!active && !window.confirm(`Wil je "${block.name}" deactiveren? Gekoppelde evaluaties blijven behouden.`)) return;
+    pendingBlockToggles.add(block.id);
+    applyBlockFilters();
+    try {
+        const {data,error} = await supabaseClient.from('development_blocks')
+            .update({active}).eq('id',block.id).eq('team_id',block.team_id)
+            .eq('active',block.active).select('id').single();
+        if (error) throw error;
+        if (!data) throw new Error('Geen record gewijzigd');
+        showMessage(active ? 'Ontwikkelblok succesvol geactiveerd.' : 'Ontwikkelblok succesvol gedeactiveerd.', 'success');
+    } catch (error) {
+        console.error('Status wijzigen:',error);
+        showMessage('Statuswijziging kon niet worden bevestigd. Controleer het overzicht en probeer opnieuw.', 'danger');
+    } finally {
+        pendingBlockToggles.delete(block.id);
+        await loadBlocks();
+    }
 }
