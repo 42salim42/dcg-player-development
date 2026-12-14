@@ -149,6 +149,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         initializeBlockForm();
         initializeBlockFilters();
         initializeBlockEdit();
+        initializeBlockDelete();
         await loadBlockTeams(user);
         await loadBlocks();
     } catch (error) {
@@ -190,11 +191,12 @@ function renderBlockOverview(blocks) {
         const actions = blockNode('div', 'd-flex flex-wrap gap-2 border-top pt-3');
         for (const label of ['Wijzigen', block.active ? 'Deactiveren' : 'Activeren', 'Verwijderen']) {
             const button = blockNode('button', 'btn btn-sm btn-outline-secondary', label);
-            button.type = 'button'; button.disabled = label === 'Verwijderen' || pendingBlockToggles.has(block.id);
+            button.type = 'button'; button.disabled = pendingBlockToggles.has(block.id);
             if (label === 'Wijzigen') { button.className = 'btn btn-sm btn-outline-light'; button.addEventListener('click', () => openBlockEdit(block)); }
             if (label === 'Activeren' || label === 'Deactiveren') {
                 button.addEventListener('click', () => toggleBlockActive(block));
             }
+            if (label === 'Verwijderen') { button.className = 'btn btn-sm btn-outline-danger'; button.addEventListener('click', () => openBlockDelete(block)); }
             actions.append(button);
         }
         card.append(actions); col.append(card); grid.append(col);
@@ -372,4 +374,78 @@ async function toggleBlockActive(block) {
         pendingBlockToggles.delete(block.id);
         await loadBlocks();
     }
+}
+
+let deletingBlock = null;
+let blockDeleteBusy = false;
+let blockDeleteAllowed = false;
+async function countBlockEvaluations(block) {
+    const {count,error} = await supabaseClient.from('evaluations').select('id',{count:'exact',head:true}).eq('block_id',block.id);
+    if (error) throw error;
+    if (!Number.isInteger(count)) throw new Error('Aantal onbekend');
+    return count;
+}
+function refreshBlockDeleteButton() {
+    blockElement('confirmDeleteBlockButton').disabled = blockDeleteBusy || !blockDeleteAllowed || !deletingBlock || blockElement('deleteBlockConfirmation').value !== deletingBlock.name;
+    blockElement('deleteBlockConfirmation').disabled = blockDeleteBusy || !blockDeleteAllowed;
+}
+async function openBlockDelete(block) {
+    if (blockDeleteBusy || !availableBlockTeams.some(t=>t.id===block.team_id)) return;
+    deletingBlock = block;
+    blockDeleteBusy = true;
+    blockDeleteAllowed = false;
+    blockElement('deleteBlockName').textContent = block.name;
+    blockElement('deleteBlockCount').textContent = '-';
+    blockElement('deleteBlockConfirmation').value = '';
+    blockElement('deleteBlockMessage').replaceChildren();
+    const safety = blockElement('deleteBlockSafety');
+    safety.textContent = 'Gekoppelde evaluaties controleren...';
+    refreshBlockDeleteButton();
+    bootstrap.Modal.getOrCreateInstance(blockElement('deleteBlockModal')).show();
+    try {
+        const count = await countBlockEvaluations(block);
+        blockElement('deleteBlockCount').textContent = count;
+        blockDeleteAllowed = count === 0;
+        safety.textContent = count ? 'Verwijderen is niet toegestaan: er zijn gekoppelde evaluaties.' : 'Dit ontwikkelblok kan definitief worden verwijderd. Deze actie kan niet ongedaan worden gemaakt.';
+    } catch(error) {
+        console.error('Verwijdercontrole:',error);
+        safety.textContent = 'Controle mislukt. Verwijderen is geblokkeerd.';
+    } finally { blockDeleteBusy = false; refreshBlockDeleteButton(); }
+}
+function initializeBlockDelete() {
+    const modal = blockElement('deleteBlockModal');
+    const button = blockElement('confirmDeleteBlockButton');
+    blockElement('deleteBlockConfirmation').addEventListener('input',refreshBlockDeleteButton);
+    modal.addEventListener('hide.bs.modal',e=>{if(blockDeleteBusy)e.preventDefault();});
+    blockElement('deleteBlockForm').addEventListener('submit',async e=>{
+        e.preventDefault();
+        if(blockDeleteBusy || !blockDeleteAllowed || !deletingBlock || blockElement('deleteBlockConfirmation').value !== deletingBlock.name) return;
+        const block = deletingBlock;
+        blockDeleteBusy = true;
+        refreshBlockDeleteButton();
+        button.textContent = 'Verwijderen...';
+        let deleted = false;
+        try {
+            const count = await countBlockEvaluations(block);
+            blockElement('deleteBlockCount').textContent = count;
+            if(count !== 0) { blockDeleteAllowed = false; throw new Error('Gekoppelde evaluaties'); }
+            const {data,error} = await supabaseClient.from('development_blocks').delete().eq('id',block.id).eq('team_id',block.team_id).eq('name',block.name).select('id').single();
+            if(error) throw error;
+            if(!data) throw new Error('Geen record verwijderd');
+            deleted = true;
+        } catch(error) {
+            console.error('Ontwikkelblok verwijderen:',error);
+            blockDeleteAllowed = false;
+            blockElement('deleteBlockMessage').replaceChildren(blockNode('div','alert alert-danger',error.code==='23503' ? 'Verwijderen geblokkeerd: gekoppelde evaluaties.' : 'Verwijderen kon niet worden bevestigd. Sluit het formulier en vernieuw het overzicht.'));
+        } finally {
+            blockDeleteBusy = false;
+            button.textContent = 'Definitief verwijderen';
+            refreshBlockDeleteButton();
+        }
+        if(deleted) {
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+            showMessage('Ontwikkelblok succesvol verwijderd.','success');
+            await loadBlocks();
+        }
+    });
 }
