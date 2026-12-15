@@ -1,7 +1,7 @@
 'use strict';
 
 // DCG Player Development - Criteriabeheer
-const CRITERION_CATEGORIES = ['Techniek', 'Tactiek', 'Fysiek', 'Mentaal', 'Overig'];
+const CRITERION_CATEGORIES = ['Techniek', 'Tactiek', 'Fysiek', 'Mentaal', 'Gedrag', 'Overig'];
 let availableCriterionTeams = [];
 
 function initializeCriterionForm() {
@@ -281,6 +281,7 @@ function updateCriteriaStatistics(criteria) {
 async function loadCriteria() {
     const version = ++criteriaLoadVersion;
     criteriaReady = false;
+    syncStandardCriteriaButton();
     loadedCriteria = [];
     setCriterionFiltersEnabled(false);
     const teamId = document.getElementById('teamSelect').value;
@@ -311,6 +312,7 @@ async function loadCriteria() {
         updateCriteriaStatistics(criteria);
         loadedCriteria = criteria;
         criteriaReady = true;
+        syncStandardCriteriaButton();
         setCriterionFiltersEnabled(true);
         applyCriterionFilters();
     } catch (error) {
@@ -535,6 +537,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         initializeCriterionEditor();
         initializeCriterionDeletion();
         initializeCriterionFilters();
+        initializeStandardCriteria();
         await loadCriterionTeams(user);
         const params = new URLSearchParams(location.search);
         const requestedTeam = params.get('team');
@@ -564,3 +567,49 @@ document.addEventListener('DOMContentLoaded', async () => {
         showMessage('Criteriabeheer kon niet worden geïnitialiseerd.', 'danger');
     }
 });
+
+const STANDARD_CRITERIA = [
+    ['Techniek', 'Dribbelen'], ['Techniek', 'Passing'],
+    ['Techniek', 'Aanname'], ['Techniek', 'Schieten'],
+    ['Tactiek', 'Kennis (Algemeen)'], ['Tactiek', 'Positie'],
+    ['Tactiek', 'Linie'], ['Tactiek', 'Samenspel'],
+    ['Gedrag', 'Aanwezigheid'], ['Gedrag', 'Aandacht in training/wedstrijd'],
+    ['Gedrag', 'Team beïnvloeden'], ['Gedrag', 'Coaching']
+];
+let standardCriteriaSaving = false;
+function syncStandardCriteriaButton() {
+    const button = document.getElementById('addStandardCriteriaButton');
+    if (button) button.disabled = standardCriteriaSaving || !criteriaReady ||
+        !availableCriterionTeams.some(t => t.id === document.getElementById('teamSelect').value);
+}
+function initializeStandardCriteria() {
+    document.getElementById('addStandardCriteriaButton').addEventListener('click', async () => {
+        const teamId = document.getElementById('teamSelect').value;
+        const team = availableCriterionTeams.find(t => t.id === teamId);
+        if (!team || !criteriaReady || standardCriteriaSaving) return;
+        const normalize = name => name.trim().toLowerCase();
+        const existing = new Set(loadedCriteria.map(c => normalize(c.name)));
+        const missing = STANDARD_CRITERIA.map(([category, name], i) => ({
+            team_id: teamId, category, name, sort_order: i + 1, active: true
+        })).filter(c => !existing.has(normalize(c.name)));
+        if (!missing.length) {
+            showMessage('Alle twaalf standaardcriteria zijn al aanwezig.', 'info');
+            return;
+        }
+        if (!window.confirm(`${missing.length} ontbrekende standaardcriteria toevoegen aan ${team.name}? Bestaande criteria blijven ongewijzigd.`)) return;
+        standardCriteriaSaving = true;
+        syncStandardCriteriaButton();
+        try {
+            const { error } = await supabaseClient.from('criteria').insert(missing);
+            if (error) throw error;
+            showMessage(`${missing.length} standaardcriteria toegevoegd aan ${team.name}.`, 'success');
+        } catch (error) {
+            console.error('Standaardcriteria toevoegen mislukt:', error);
+            showMessage(error.code === '23505' ? 'Criteria zijn intussen gewijzigd. Controleer de vernieuwde lijst en probeer opnieuw.' : 'Standaardcriteria konden niet worden toegevoegd.', 'danger');
+        } finally {
+            standardCriteriaSaving = false;
+            await loadCriteria();
+            syncStandardCriteriaButton();
+        }
+    });
+}
