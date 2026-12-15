@@ -53,6 +53,14 @@ async function loadTeamDetails(teamId, user) {
     newLink.className = 'btn btn-dcg w-100 mt-2';
     newLink.textContent = 'Nieuwe evaluatie';
     newLink.href = 'evaluatie.html?team=' + encodeURIComponent(team.id);
+    // Reserveer ruimte voor beide links binnen dezelfde Bootstrap-kolom.
+    const evaluationColumn = evaluationsLink.parentElement;
+    evaluationColumn.classList.add('d-flex', 'flex-column');
+    evaluationsLink.style.height = 'auto';
+    evaluationsLink.style.flex = '1 1 auto';
+    newLink.style.flexShrink = '0';
+    newLink.classList.add('text-wrap');
+    document.getElementById(newLink.id)?.remove();
     evaluationsLink.after(newLink);
 
 }
