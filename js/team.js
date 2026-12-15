@@ -44,8 +44,16 @@ async function loadTeamDetails(teamId, user) {
     document.getElementById('managePlayersLink').href =
         'spelers.html?team=' + encodeURIComponent(team.id);
 
-    document.getElementById('manageEvaluationsLink').href =
-        'evaluatie.html?team=' + encodeURIComponent(team.id);
+    const evaluationsLink = document.getElementById('manageEvaluationsLink');
+    evaluationsLink.href = 'evaluaties.html?team=' + encodeURIComponent(team.id);
+    const description = evaluationsLink.querySelector('.stat-label');
+    if (description) description.textContent = 'Bekijk evaluaties van dit team.';
+    const newLink = document.createElement('a');
+    newLink.id = 'newTeamEvaluationLink';
+    newLink.className = 'btn btn-dcg w-100 mt-2';
+    newLink.textContent = 'Nieuwe evaluatie';
+    newLink.href = 'evaluatie.html?team=' + encodeURIComponent(team.id);
+    evaluationsLink.after(newLink);
 
 }
 
@@ -1057,6 +1065,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('manageEvaluationsLink')
             .removeAttribute('href');
 
+        document.getElementById('newTeamEvaluationLink')?.remove();
         showMessage(
             'Het team kon niet worden geladen of je hebt geen toegang.',
             'danger'
