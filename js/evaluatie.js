@@ -15,6 +15,7 @@ function evaluationToday() {
     const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 function evaluationProgress() {
+    updateEvaluationSaveButton();
     const count = [...evaluationDraft.values()].filter(x => x.score !== null).length;
     ev('scoreCount').textContent = `${count}/${evaluationCriteria.length}`;
     ev('scoreProgress').style.width = `${evaluationCriteria.length ? count/evaluationCriteria.length*100 : 0}%`;
@@ -53,6 +54,7 @@ function renderEvaluationCriteria() {
 }
 function resetEvaluationFeedback(){for(const id of ['strengths','improvementPoints','futureGoal','futurePerspective','personalMessage'])ev(id).value='';}
 function hasEvaluationDraft(){return [...evaluationDraft.values()].some(x=>x.score!==null||x.comment.trim())||['strengths','improvementPoints','futureGoal','futurePerspective','personalMessage'].some(id=>ev(id).value.trim());}
+let evaluationSaving=false, evaluationRequest=null;
 let selectedEvaluationTeam='', selectedEvaluationPlayer='';
 async function loadEvaluationTeam(teamId){
     const version=++evaluationLoadVersion; selectedEvaluationTeam=teamId; selectedEvaluationPlayer=''; evaluationDraft.clear(); evaluationCriteria=[]; resetEvaluationFeedback();
@@ -70,10 +72,11 @@ async function loadEvaluationTeam(teamId){
         evaluationOptions(block,'Zonder ontwikkelblok',results[1].data,b=>`${b.name} (${b.start_date} – ${b.end_date})`);
         player.disabled=!results[0].data.length; block.disabled=false; evaluationCriteria=results[2].data; renderEvaluationCriteria();
         const warnings=[]; if(!results[0].data.length)warnings.push('Geen actieve speelsters. Voeg eerst een speelster toe via Speelstersbeheer.'); if(!results[1].data.length)warnings.push('Geen actieve ontwikkelblokken. Evalueren zonder blok blijft mogelijk.'); if(!evaluationCriteria.length)warnings.push('Geen actieve criteria.'); if(warnings.length)showMessage(warnings.join(' '),'info');
-    }catch(error){if(version!==evaluationLoadVersion)return; console.error(error); ev('criteriaContainer').textContent='Gegevens konden niet worden geladen.'; showMessage('Laden mislukt. Vernieuw de pagina.','danger');}
+    }catch(error){if(version!==evaluationLoadVersion)return; console.error(error); ev('criteriaContainer').textContent='Gegevens konden niet worden geladen.'; showMessage('Laden mislukt. Vernieuw de pagina.','danger');} finally {if(version===evaluationLoadVersion)updateEvaluationSaveButton();}
 }
 document.addEventListener('DOMContentLoaded',async()=>{
-    ev('evaluationForm').addEventListener('submit',event=>event.preventDefault());
+    ev('evaluationForm').addEventListener('submit',saveEvaluation);
+    ev('evaluationDate').addEventListener('input',updateEvaluationSaveButton);
     ev('evaluationDate').value=evaluationToday();
     try{
         const user=await requireAuth(); if(!user)return;
@@ -85,3 +88,36 @@ document.addEventListener('DOMContentLoaded',async()=>{
         if(initial){team.value=initial.id;await loadEvaluationTeam(initial.id);}else if(!data.length)showMessage('Maak eerst een team aan.','info');
     }catch(error){console.error(error);showMessage('Teams konden niet worden geladen.','danger');}
 });
+
+function updateEvaluationSaveButton(){
+    ev('saveEvaluationButton').disabled = evaluationSaving || !ev('teamSelect').value || !ev('playerSelect').value || ev('playerSelect').disabled || !ev('evaluationDate').value || ![...evaluationDraft.values()].some(x=>x.score!==null);
+}
+async function saveEvaluation(event){
+    event.preventDefault();
+    if(evaluationSaving || ev('saveEvaluationButton').disabled || !ev('evaluationForm').reportValidity())return;
+    if([...evaluationDraft.values()].some(x=>x.score===null && x.comment.trim())){
+        showMessage('Geef criteria met een opmerking ook een score, of wis die opmerking.','warning');return;
+    }
+    const payload={p_player_id:ev('playerSelect').value,p_block_id:ev('blockSelect').value||null,p_evaluation_date:ev('evaluationDate').value,p_strengths:ev('strengths').value,p_improvement_points:ev('improvementPoints').value,p_future_goal:ev('futureGoal').value,p_future_perspective:ev('futurePerspective').value,p_personal_message:ev('personalMessage').value,p_scores:[...evaluationDraft].filter(([,x])=>x.score!==null).map(([criterion_id,x])=>({criterion_id,score:x.score,comment:x.comment}))};
+    const fingerprint=JSON.stringify(payload);
+    if(evaluationRequest && evaluationRequest.fingerprint!==fingerprint){showMessage('Een eerdere opslagpoging is nog niet bevestigd. Herstel de oorspronkelijke invoer en probeer opnieuw, of controleer eerst het dashboard.','warning');return;}
+    evaluationRequest ||= {id:crypto.randomUUID(),fingerprint};
+    const id=evaluationRequest.id;
+    evaluationSaving=true; ev('evaluationFields').disabled=true; updateEvaluationSaveButton();clearMessage();
+    ev('saveEvaluationButton').textContent='Bezig met opslaan…';
+    try{
+        const {data,error}=await supabaseClient.rpc('save_evaluation',{p_evaluation_id:id,...payload});
+        if(error || data!==id){
+            // A retry after a lost response may find the original committed evaluation.
+            const check=await supabaseClient.from('evaluations').select('id').eq('id',id).maybeSingle();
+            if(check.error || check.data?.id!==id){
+                if(!check.error && error?.code && /^[0-9A-Z]{5}$/.test(error.code) && !error.code.startsWith('08'))evaluationRequest=null;
+                throw error||new Error('Opslag niet bevestigd');
+            }
+        }
+        evaluationRequest=null; evaluationDraft.clear(); resetEvaluationFeedback();renderEvaluationCriteria();
+        showMessage('Evaluatie succesvol opgeslagen.','success');
+        window.scrollTo({top:0,behavior:'smooth'});
+    }catch(error){console.error('Evaluatie opslaan mislukt',error?.code);showMessage('Opslaan niet bevestigd. Je invoer blijft behouden. Probeer opnieuw met dezelfde invoer. Controleer bij twijfel het dashboard.','danger');}
+    finally{evaluationSaving=false;ev('evaluationFields').disabled=false;ev('saveEvaluationButton').textContent='Evaluatie opslaan';updateEvaluationSaveButton();}
+}
