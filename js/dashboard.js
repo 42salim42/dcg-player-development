@@ -393,6 +393,7 @@ async function loadOpenGoals() {
         'openGoalsContainer'
     );
 
+    for (const link of container.parentElement.querySelectorAll('a[href="ontwikkeling.html"]')) { if(link.textContent.includes("Bekijk alle")) link.href="ontwikkeldoelen.html"; }
     try {
 
         const { data: goals, error } = await supabaseClient
@@ -442,11 +443,11 @@ async function loadOpenGoals() {
                         Actieve ontwikkeldoelen verschijnen hier.
                     </p>
 
-                    <a href="ontwikkeling.html"
+                    <a href="ontwikkeldoelen.html"
                        class="btn btn-dcg">
 
                         <i class="bi bi-graph-up-arrow"></i>
-                        Naar ontwikkeling
+                        Naar ontwikkeldoelen
 
                     </a>
 
@@ -534,6 +535,11 @@ async function loadOpenGoals() {
                 inProgress ? 'text-bg-warning' : 'text-bg-secondary'
             );
 
+            const link = document.createElement('a');
+            link.className='btn btn-outline-light btn-sm mt-2';
+            link.textContent='Ontwikkeldoel bekijken';
+            link.href='ontwikkeldoelen.html?goal='+encodeURIComponent(goal.id);
+            card.appendChild(link);
             list.appendChild(card);
 
         });
