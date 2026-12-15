@@ -84,8 +84,19 @@ document.addEventListener('DOMContentLoaded',async()=>{
         evaluationTeams=data; const team=ev('teamSelect'); evaluationOptions(team,'Selecteer een team',data,t=>`${t.name} - ${t.season}`); ev('evaluationFields').disabled=false; team.disabled=!data.length;
         team.addEventListener('change',()=>{if(hasEvaluationDraft()&&!window.confirm('Team wijzigen? De huidige invoer wordt gewist.')){team.value=selectedEvaluationTeam;return;}clearMessage();loadEvaluationTeam(team.value);});
         ev('playerSelect').addEventListener('change',()=>{const player=ev('playerSelect');if(hasEvaluationDraft()&&!window.confirm('Speelster wijzigen? De huidige invoer wordt gewist.')){player.value=selectedEvaluationPlayer;return;}selectedEvaluationPlayer=player.value;evaluationDraft.clear();resetEvaluationFeedback();renderEvaluationCriteria();});
-        const requested=new URLSearchParams(location.search).get('team'); const initial=data.find(t=>t.id===requested)||(data.length===1?data[0]:null);
-        if(initial){team.value=initial.id;await loadEvaluationTeam(initial.id);}else if(!data.length)showMessage('Maak eerst een team aan.','info');
+        const params = new URLSearchParams(location.search);
+        const requested = params.get('team'), requestedPlayer = params.get('player');
+        const initial = requested ? data.find(t=>t.id===requested) : (data.length===1?data[0]:null);
+        if(initial){
+            team.value=initial.id; await loadEvaluationTeam(initial.id);
+            if(requestedPlayer){
+                const player=ev('playerSelect');
+                if(!player.disabled && [...player.options].some(o=>o.value===requestedPlayer)){
+                    player.value=requestedPlayer; selectedEvaluationPlayer=requestedPlayer; updateEvaluationSaveButton();
+                }else showMessage('De gekozen speelster is niet actief of niet beschikbaar.','warning');
+            }
+        }else if(requested)showMessage('Het gekozen team is niet beschikbaar.','warning');
+        else if(!data.length)showMessage('Maak eerst een team aan.','info');
     }catch(error){console.error(error);showMessage('Teams konden niet worden geladen.','danger');}
 });
 
