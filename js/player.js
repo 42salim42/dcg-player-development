@@ -1338,6 +1338,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Profiel vullen
         renderPlayerProfile(currentPlayer);
+        const goalButton=document.getElementById('addGoalButton');
+        goalButton.disabled=!currentPlayer.active;
+        goalButton.onclick=()=>location.href='ontwikkeldoelen.html?from=player&new=1&player='+encodeURIComponent(playerId);
+        const manageGoals=document.createElement('a');
+        manageGoals.className='btn btn-outline-light btn-sm mb-3';
+        manageGoals.textContent='Alle ontwikkeldoelen beheren';
+        manageGoals.href='ontwikkeldoelen.html?from=player&player='+encodeURIComponent(playerId);
+        document.getElementById('playerGoalsContainer').before(manageGoals);
         initializeEditPlayerForm();
         initializeDeletePlayerForm();
 
