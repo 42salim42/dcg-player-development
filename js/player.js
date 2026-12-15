@@ -168,6 +168,13 @@ document.getElementById('profileAge')
             player.active ? 'Actief' : 'Inactief';
 
 
+    const newEvaluation = document.getElementById('newEvaluationButton');
+    if (newEvaluation) {
+        newEvaluation.disabled = !player.active;
+        newEvaluation.onclick = () => {
+            if (currentPlayer?.active) location.href = 'evaluatie.html?' + new URLSearchParams({team: currentPlayer.team_id, player: currentPlayer.id});
+        };
+    }
     // Paginatitel aanpassen
     document.title =
         `${fullName} | DCG Player Development`;
@@ -361,10 +368,15 @@ function renderPlayerEvaluations(evaluations) {
     container.replaceChildren();
 
 
+    const allLink = document.createElement('a');
+    allLink.className = 'btn btn-outline-light mb-3';
+    allLink.textContent = 'Alle evaluaties bekijken';
+    allLink.href = 'evaluaties.html?' + new URLSearchParams({team: currentPlayer.team_id, player: currentPlayer.id});
+    container.append(allLink);
     // Geen evaluaties beschikbaar
     if (evaluations.length === 0) {
 
-        container.innerHTML = `
+        container.insertAdjacentHTML('beforeend', `
             <div class="empty-state">
 
                 <i class="bi bi-clipboard-data"></i>
@@ -379,7 +391,7 @@ function renderPlayerEvaluations(evaluations) {
                 </p>
 
             </div>
-        `;
+        `);
 
         return;
 
@@ -486,6 +498,11 @@ function renderPlayerEvaluations(evaluations) {
                 || 'Niet ingevuld';
 
 
+        const link = document.createElement('a');
+        link.className = 'btn btn-dcg mt-3';
+        link.textContent = 'Evaluatie bekijken';
+        link.href = 'evaluatiedetail.html?id=' + encodeURIComponent(evaluation.id);
+        card.append(link);
         container.appendChild(card);
 
     });
