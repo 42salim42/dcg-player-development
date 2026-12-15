@@ -217,6 +217,10 @@ async function loadRecentEvaluations() {
         'recentEvaluationsContainer'
     );
 
+    const section = container.parentElement;
+    for (const link of section.querySelectorAll('a[href="ontwikkeling.html"]')) {
+        if (link.textContent.includes('Bekijk alle')) link.href = 'evaluaties.html';
+    }
     try {
 
         const { data: evaluations, error } = await supabaseClient
@@ -332,16 +336,16 @@ async function loadRecentEvaluations() {
 
                 </div>
 
-                <button class="btn btn-sm text-dcg"
-                        type="button"
-                        title="Evaluatie bekijken"
-                        disabled>
+                <a class="btn btn-sm text-dcg evaluation-detail-link"
+                        aria-label="Evaluatie bekijken"
+                        title="Evaluatie bekijken">
 
                     <i class="bi bi-chevron-right"></i>
 
-                </button>
+                </a>
             `;
 
+            row.querySelector('.evaluation-detail-link').href = 'evaluatiedetail.html?id=' + encodeURIComponent(evaluation.id);
             row.querySelector('.player-initial').textContent =
                 playerName.charAt(0).toUpperCase();
 
