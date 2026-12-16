@@ -576,6 +576,7 @@ async function loadOpenHomework() {
         'openHomeworkContainer'
     );
 
+    for(const a of container.parentElement.querySelectorAll('a[href="ontwikkeling.html"]')) if(a.textContent.includes("Bekijk alle")) a.href="huiswerk.html";
     try {
 
         const { data: homework, error } = await supabaseClient
@@ -621,11 +622,11 @@ async function loadOpenHomework() {
                         Actieve huiswerkopdrachten verschijnen hier.
                     </p>
 
-                    <a href="ontwikkeling.html"
+                    <a href="huiswerk.html"
                        class="btn btn-dcg">
 
                         <i class="bi bi-graph-up-arrow"></i>
-                        Naar ontwikkeling
+                        Huiswerk beheren
 
                     </a>
 
@@ -712,6 +713,7 @@ async function loadOpenHomework() {
                     ? item.duration_minutes + ' min'
                     : 'Geen trainingsduur';
 
+            const link=document.createElement('a');link.className='btn btn-outline-light btn-sm mt-2';link.textContent='Huiswerk bekijken';link.href='huiswerk.html?homework='+encodeURIComponent(item.id);card.append(link);
             list.appendChild(card);
 
         });
