@@ -1123,6 +1123,7 @@ function initializeEditPlayerForm() {
             if (error) throw error;
             currentPlayer = {...currentPlayer,...updated};
             renderPlayerProfile(currentPlayer);
+        const reportButton=document.getElementById('createReportButton');if(reportButton){reportButton.disabled=false;reportButton.onclick=()=>location.href='rapporten.html?team='+encodeURIComponent(currentPlayer.team_id)+'&player='+encodeURIComponent(currentPlayer.id);}
             success = true;
             original = read();
         } catch (error) {
@@ -1339,6 +1340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Profiel vullen
         renderPlayerProfile(currentPlayer);
+        const reportButton=document.getElementById('createReportButton');if(reportButton){reportButton.disabled=false;reportButton.onclick=()=>location.href='rapporten.html?team='+encodeURIComponent(currentPlayer.team_id)+'&player='+encodeURIComponent(currentPlayer.id);}
         const goalButton=document.getElementById('addGoalButton');
         goalButton.disabled=!currentPlayer.active;
         goalButton.onclick=()=>location.href='ontwikkeldoelen.html?from=player&new=1&player='+encodeURIComponent(playerId);
