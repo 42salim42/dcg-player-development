@@ -210,6 +210,22 @@ async function loadDashboardTeams() {
     }
 
 }
+// Koppel uitsluitend de link in de kop direct vóór de eigen lijst.
+function setDashboardSectionLink(container, destination) {
+    const header = container?.previousElementSibling;
+    if (!header) return;
+    const links = [...header.querySelectorAll('a')];
+    if (header.matches('a')) links.unshift(header);
+    const matches = links.filter(link =>
+        link.textContent.trim().replace(/\s+/g, ' ').includes('Bekijk alle')
+    );
+    if (matches.length === 1) {
+        matches[0].href = destination;
+    } else {
+        console.warn('Dashboard: sectielink niet eenduidig gevonden', container.id);
+    }
+}
+
 // Recente evaluaties ophalen
 async function loadRecentEvaluations() {
 
@@ -217,10 +233,7 @@ async function loadRecentEvaluations() {
         'recentEvaluationsContainer'
     );
 
-    const section = container.parentElement;
-    for (const link of section.querySelectorAll('a[href="ontwikkeling.html"]')) {
-        if (link.textContent.includes('Bekijk alle')) link.href = 'evaluaties.html';
-    }
+    setDashboardSectionLink(container, "evaluaties.html");
     try {
 
         const { data: evaluations, error } = await supabaseClient
@@ -393,7 +406,7 @@ async function loadOpenGoals() {
         'openGoalsContainer'
     );
 
-    for (const link of container.parentElement.querySelectorAll('a[href="ontwikkeling.html"]')) { if(link.textContent.includes("Bekijk alle")) link.href="ontwikkeldoelen.html"; }
+    setDashboardSectionLink(container, "ontwikkeldoelen.html");
     try {
 
         const { data: goals, error } = await supabaseClient
@@ -576,7 +589,7 @@ async function loadOpenHomework() {
         'openHomeworkContainer'
     );
 
-    for(const a of container.parentElement.querySelectorAll('a[href="ontwikkeling.html"]')) if(a.textContent.includes("Bekijk alle")) a.href="huiswerk.html";
+    setDashboardSectionLink(container, "huiswerk.html");
     try {
 
         const { data: homework, error } = await supabaseClient
