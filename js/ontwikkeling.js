@@ -14,11 +14,13 @@ function reset(text){for(const id of ['evaluationCount','openGoalsCount','comple
 function renderList(id,rows,empty,render){const c=el(id);c.replaceChildren();if(!rows.length)c.append(node('p','text-muted mb-0',empty));else rows.forEach(r=>c.append(render(r)));}
 function link(href,text){const a=node('a','btn btn-sm btn-outline-light mt-2',text);a.href=href;return a;}
 
-let radarCanvas=null;
+let radarCanvas=null, historyCanvas=null;
 async function loadRadar(player,seq){
   const root=el('chartsContainer');
   if(radarCanvas && window.DCGCharts) window.DCGCharts.destroy(radarCanvas);
   radarCanvas=null;
+  if(historyCanvas && window.DCGCharts) window.DCGCharts.destroy(historyCanvas);
+  historyCanvas=null;
   root.textContent=player?'Grafieken laden…':'Selecteer een speelster.';
   if(!player)return;
   try{
@@ -59,6 +61,21 @@ async function loadRadar(player,seq){
       if(!wrap.hidden)try{api.render(canvas,'radar',data);}catch(err){wrap.hidden=true;status.textContent='Grafiek kon niet worden weergegeven.';console.error(err);}
     }
     category.addEventListener('change',draw);choices.forEach(c=>{c.check.addEventListener('change',draw);c.select.addEventListener('change',draw);});draw();
+    const history=node('section','border-top mt-4 pt-3','');root.append(history);
+    history.append(node('h6','fw-bold','Historische ontwikkeling per criterium'),node('p','text-muted small','Alle evaluaties van deze speelster, onafhankelijk van de radarselectie. Niet beoordeelde criteria blijven leeg.'));
+    const eligible=model.criteria.filter(c=>c.active||model.scores.some(s=>s.criterion_id===c.id));
+    const picker=document.createElement('select');picker.className='form-select mb-3';picker.setAttribute('aria-label','Criterium historie');
+    eligible.forEach(c=>picker.append(new Option(c.name+(c.active?'':' (inactief)'),c.id)));history.append(picker);
+    const hint=node('p','text-muted small','');history.append(hint);
+    const lineWrap=node('div','mx-auto w-100','');lineWrap.style.maxWidth='850px';const line=document.createElement('canvas');line.setAttribute('role','img');line.setAttribute('aria-label','Historische scores per criterium');lineWrap.append(line);history.append(lineWrap);historyCanvas=line;
+    const tableSection=node('section','border-top mt-4 pt-3','');root.append(tableSection);
+    tableSection.append(node('h6','fw-bold','Ontwikkelingstabel per criterium'),node('p','text-muted small','Eerste en laatste beschikbare score over alle evaluaties. Verschil alleen bij minstens twee scores.'));
+    const tableWrap=node('div','table-responsive','');const table=node('table','table table-dark table-striped align-middle','');tableWrap.append(table);tableSection.append(tableWrap);
+    const head=document.createElement('thead'), hr=document.createElement('tr');for(const name of ['Criterium','Eerste score','Laatste score','Verschil','Metingen']){const th=node('th','',name);th.scope='col';hr.append(th);}head.append(hr);table.append(head);const tbody=document.createElement('tbody');table.append(tbody);
+    for(const c of eligible){const values=api.historyData(model,c.id).datasets[0].data.filter(v=>v!==null);const first=values[0],last=values[values.length-1],delta=values.length>=2?last-first:null;const tr=document.createElement('tr');const th=node('th','',c.name+(c.active?'':' (inactief)'));th.scope='row';tr.append(th,node('td','',first??'—'),node('td','',last??'—'),node('td',delta>0?'text-success':delta<0?'text-danger':'',delta===null?'—':delta>0?'+'+delta:String(delta)),node('td','',values.length));tbody.append(tr);}
+    function drawHistory(){const data=api.historyData(model,picker.value);const values=data.datasets[0].data.filter(v=>v!==null);api.destroy(line);lineWrap.hidden=!values.length;hint.textContent=values.length?'Eerste score: '+values[0]+' · Laatste score: '+values[values.length-1]+' · Verschil: '+(values.length<2?'—':(values[values.length-1]-values[0]>0?'+':'')+(values[values.length-1]-values[0])):'Nog geen scores voor dit criterium.';if(values.length)try{api.render(line,'line',data);}catch(err){lineWrap.hidden=true;hint.textContent='Lijngrafiek kon niet worden weergegeven.';console.error(err);}}
+    picker.addEventListener('change',drawHistory);drawHistory();
+
   }catch(err){if(seq===generation){root.textContent='Grafieken konden niet worden geladen. Vernieuw de pagina.';console.error(err);}}
 }
 
