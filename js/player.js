@@ -1047,6 +1047,7 @@ function renderPlayerHomework(homework) {
         }
 
 
+        const link=document.createElement('a');link.className='btn btn-outline-light btn-sm mt-2';link.textContent='Huiswerk bekijken';link.href='huiswerk.html?from=player&player='+encodeURIComponent(currentPlayer.id)+'&homework='+encodeURIComponent(assignment.id);card.append(link);
         container.appendChild(card);
 
     });
@@ -1346,6 +1347,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         manageGoals.textContent='Alle ontwikkeldoelen beheren';
         manageGoals.href='ontwikkeldoelen.html?from=player&player='+encodeURIComponent(playerId);
         document.getElementById('playerGoalsContainer').before(manageGoals);
+        const hw=document.getElementById('addHomeworkButton');hw.disabled=!currentPlayer.active;hw.onclick=()=>location.href='huiswerk.html?from=player&new=1&player='+encodeURIComponent(playerId);
+        const manageHomework=document.createElement('a');manageHomework.className='btn btn-outline-light btn-sm mb-3';manageHomework.textContent='Alle huiswerkopdrachten beheren';manageHomework.href='huiswerk.html?from=player&player='+encodeURIComponent(playerId);document.getElementById('playerHomeworkContainer').before(manageHomework);
         initializeEditPlayerForm();
         initializeDeletePlayerForm();
 
