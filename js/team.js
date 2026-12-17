@@ -2,6 +2,76 @@
 // Teamdetailpagina
 
 let currentTeam = null;
+let currentTeamRole = null;
+
+const teamDetailRoles = Object.freeze({
+    owner: { label: 'Teameigenaar', badge: 'text-bg-success' },
+    head_coach: { label: 'Hoofdtrainer', badge: 'text-bg-primary' },
+    assistant_coach: { label: 'Assistent-trainer', badge: 'text-bg-secondary' }
+});
+
+function canManageTeamContent() {
+    return currentTeamRole === 'owner' || currentTeamRole === 'head_coach';
+}
+
+function isCurrentTeamOwner(user) {
+    return currentTeamRole === 'owner' &&
+        currentTeam?.trainer_id === user.id;
+}
+
+// RLS bepaalt welke teams de trainer mag ophalen. De RPC bepaalt diens rol.
+async function loadTeamRole(teamId) {
+    const { data, error } = await supabaseClient.rpc(
+        'get_my_team_role',
+        { p_team_id: teamId }
+    );
+
+    if (error) throw error;
+
+    if (typeof data !== 'string' ||
+        !Object.prototype.hasOwnProperty.call(teamDetailRoles, data)) {
+        throw new Error('Geen geldige teamrol.');
+    }
+
+    return data;
+}
+
+function enableTeamLink(id, url) {
+    const link = document.getElementById(id);
+    link.href = url;
+    link.removeAttribute('aria-disabled');
+    link.classList.remove('menu-disabled');
+    return link;
+}
+
+function resetTeamAccess() {
+    currentTeamRole = null;
+    currentTeam = null;
+
+    document.getElementById('teamPageContent').hidden = true;
+    document.getElementById('teamOwnerActions').hidden = true;
+    for (const id of [
+        'editTeamButton', 'deleteTeamButton', 'addPlayerButton',
+        'addTeamCriterionButton', 'addTeamBlockButton'
+    ]) {
+        const button = document.getElementById(id);
+        button.disabled = true;
+        if (button.hasAttribute('data-team-manage-only')) button.hidden = true;
+    }
+
+    for (const id of [
+        'managePlayersLink', 'manageCriteriaLink', 'manageBlocksLink',
+        'manageEvaluationsLink', 'allTeamCriteriaLink', 'allTeamBlocksLink',
+        'teamTrainerManagementLink'
+    ]) {
+        const link = document.getElementById(id);
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+        link.classList.add('menu-disabled');
+    }
+
+    document.getElementById('newTeamEvaluationLink')?.remove();
+}
 
 // Team-ID ophalen uit de URL
 function getTeamId() {
@@ -13,13 +83,12 @@ function getTeamId() {
 }
 
 // Teamgegevens ophalen
-async function loadTeamDetails(teamId, user) {
+async function loadTeamDetails(teamId) {
 
     const { data: team, error } = await supabaseClient
         .from('teams')
         .select('id, name, season, trainer_id')
         .eq('id', teamId)
-        .eq('trainer_id', user.id)
         .maybeSingle();
 
     if (error) {
@@ -30,7 +99,14 @@ async function loadTeamDetails(teamId, user) {
         throw new Error('Team niet gevonden of geen toegang.');
     }
 
+    const role = await loadTeamRole(team.id);
+
     currentTeam = team;
+    currentTeamRole = role;
+
+    const roleBadge = document.getElementById('teamRoleBadge');
+    roleBadge.className = 'badge mt-2 ' + teamDetailRoles[role].badge;
+    roleBadge.textContent = teamDetailRoles[role].label;
 
     document.getElementById('teamName').textContent =
         team.name;
@@ -41,11 +117,19 @@ async function loadTeamDetails(teamId, user) {
     document.title =
         team.name + ' | DCG Player Development';
 
-    document.getElementById('managePlayersLink').href =
-        'spelers.html?team=' + encodeURIComponent(team.id);
+    const playersLink = enableTeamLink(
+        'managePlayersLink',
+        'spelers.html?team=' + encodeURIComponent(team.id)
+    );
+    playersLink.querySelector('.fw-bold').textContent =
+        canManageTeamContent() ? 'Speelsters beheren' : 'Speelsters bekijken';
+    playersLink.querySelector('.stat-label').textContent =
+        canManageTeamContent() ? 'Beheer spelersprofielen.' : 'Bekijk spelersprofielen.';
 
-    const evaluationsLink = document.getElementById('manageEvaluationsLink');
-    evaluationsLink.href = 'evaluaties.html?team=' + encodeURIComponent(team.id);
+    const evaluationsLink = enableTeamLink(
+        'manageEvaluationsLink',
+        'evaluaties.html?team=' + encodeURIComponent(team.id)
+    );
     const description = evaluationsLink.querySelector('.stat-label');
     if (description) description.textContent = 'Bekijk evaluaties van dit team.';
     const newLink = document.createElement('a');
@@ -209,7 +293,9 @@ async function loadTeamPlayers(teamId) {
                     </h5>
 
                     <p class="stat-label mb-0">
-                        Voeg je eerste speelster toe.
+                        ${canManageTeamContent()
+                            ? 'Voeg je eerste speelster toe.'
+                            : 'Er zijn nog geen speelsters aan dit team toegevoegd.'}
                     </p>
 
                 </div>
@@ -331,6 +417,8 @@ async function loadTeamPlayers(teamId) {
 // Formulier voor team wijzigen initialiseren
 function initializeEditTeamForm(user) {
 
+    if (!isCurrentTeamOwner(user)) return;
+
     const editButton =
         document.getElementById('editTeamButton');
 
@@ -375,7 +463,7 @@ function initializeEditTeamForm(user) {
 
     editButton.addEventListener('click', () => {
 
-        if (!currentTeam || saving) {
+        if (!isCurrentTeamOwner(user) || saving) {
             return;
         }
 
@@ -412,7 +500,7 @@ function initializeEditTeamForm(user) {
 
         event.preventDefault();
 
-        if (saving || !currentTeam) {
+        if (saving || !isCurrentTeamOwner(user)) {
             return;
         }
 
@@ -608,6 +696,8 @@ async function getTeamDeletionCounts(teamId) {
 // Formulier voor team verwijderen initialiseren
 function initializeDeleteTeamForm(user) {
 
+    if (!isCurrentTeamOwner(user)) return;
+
     const deleteButton =
         document.getElementById('deleteTeamButton');
 
@@ -658,7 +748,7 @@ function initializeDeleteTeamForm(user) {
 
         confirmButton.disabled =
 
-            !currentTeam ||
+            !isCurrentTeamOwner(user) ||
 
             !canDelete ||
 
@@ -765,7 +855,7 @@ function initializeDeleteTeamForm(user) {
     // Bevestigingsvenster openen
     deleteButton.addEventListener('click', async () => {
 
-        if (!currentTeam || deleting || checking) {
+        if (!isCurrentTeamOwner(user) || deleting || checking) {
             return;
         }
 
@@ -829,7 +919,7 @@ function initializeDeleteTeamForm(user) {
         event.preventDefault();
 
         if (
-            !currentTeam ||
+            !isCurrentTeamOwner(user) ||
             !canDelete ||
             deleting ||
             checking ||
@@ -1016,35 +1106,56 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         }
 
-        // Eerst team en toegangsrechten controleren
-        await loadTeamDetails(teamId, user);
+        // Eerst team en toegangsrechten controleren.
+        // Ook gekoppelde trainers kunnen dit team ophalen via RLS.
+        await loadTeamDetails(teamId);
+
+        const canManage = canManageTeamContent();
+
         const blocksUrl = 'ontwikkelblokken.html?team=' + encodeURIComponent(teamId);
-        for (const id of ['manageBlocksLink','allTeamBlocksLink']) {
-            const link = document.getElementById(id);
-            link.href = blocksUrl; link.removeAttribute('aria-disabled'); link.classList.remove('menu-disabled');
-        }
-        const addBlock = document.getElementById('addTeamBlockButton');
-        addBlock.disabled = false;
-        addBlock.addEventListener('click', () => { location.href = blocksUrl + '&add=1'; });
+        enableTeamLink('manageBlocksLink', blocksUrl);
+        enableTeamLink('allTeamBlocksLink', blocksUrl);
+        document.getElementById('manageBlocksLink').querySelector('.stat-label').textContent =
+            canManage ? 'Beheer ontwikkelperiodes.' : 'Bekijk ontwikkelperiodes.';
+
         const criteriaUrl = 'criteria.html?team=' + encodeURIComponent(teamId);
-        for (const id of ['manageCriteriaLink','allTeamCriteriaLink']) {
-            const link = document.getElementById(id);
-            link.href = criteriaUrl; link.removeAttribute('aria-disabled'); link.classList.remove('menu-disabled');
+        const criteriaLink = enableTeamLink('manageCriteriaLink', criteriaUrl);
+        enableTeamLink('allTeamCriteriaLink', criteriaUrl);
+        criteriaLink.querySelector('.fw-bold').textContent =
+            canManage ? 'Criteria beheren' : 'Criteria bekijken';
+        criteriaLink.querySelector('.stat-label').textContent =
+            canManage ? 'Beheer evaluatiecriteria.' : 'Bekijk evaluatiecriteria.';
+
+        // Hoofdtrainers en eigenaren mogen inhoud beheren.
+        // Assistenten behouden leeslinks en toegang tot evaluaties.
+        for (const [id, url] of [
+            ['addTeamBlockButton', blocksUrl],
+            ['addTeamCriterionButton', criteriaUrl],
+            ['addPlayerButton', 'spelers.html?team=' + encodeURIComponent(teamId)]
+        ]) {
+            const button = document.getElementById(id);
+            button.hidden = !canManage;
+            button.disabled = !canManage;
+            if (canManage) {
+                button.addEventListener('click', () => {
+                    if (canManageTeamContent()) window.location.href = url + '&add=1';
+                });
+            }
         }
-        const addCriterion = document.getElementById('addTeamCriterionButton');
-        addCriterion.disabled = false;
-        addCriterion.addEventListener('click', () => { location.href = criteriaUrl + '&add=1'; });
 
-        const addPlayerButton = document.getElementById('addPlayerButton');
-        addPlayerButton.addEventListener('click', () => {
-            window.location.href = 'spelers.html?team=' +
-                encodeURIComponent(teamId) + '&add=1';
-        });
-        addPlayerButton.disabled = false;
+        // Alleen de teameigenaar mag het team zelf of de teamtoegang beheren.
+        if (isCurrentTeamOwner(user)) {
+            initializeEditTeamForm(user);
+            initializeDeleteTeamForm(user);
+            enableTeamLink(
+                'teamTrainerManagementLink',
+                'trainerbeheer.html?team=' + encodeURIComponent(teamId)
+            );
+            document.getElementById('teamOwnerActions').hidden = false;
+        }
 
-        initializeEditTeamForm(user);
-
-        initializeDeleteTeamForm(user);
+        document.getElementById('teamLoadingStatus').hidden = true;
+        document.getElementById('teamPageContent').hidden = false;
 
         // Daarna teamgegevens ophalen
         await Promise.all([
@@ -1061,19 +1172,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         console.error('Teamdetailpagina fout:', error);
 
-        document.getElementById('teamName').textContent =
-            'Team niet beschikbaar';
+        resetTeamAccess();
+        document.getElementById('teamLoadingStatus').hidden = true;
+        document.getElementById('teamName').textContent = 'Team niet beschikbaar';
 
-        document.getElementById('teamPlayersContainer')
-            .replaceChildren();
-
-        document.getElementById('managePlayersLink')
-            .removeAttribute('href');
-
-        document.getElementById('manageEvaluationsLink')
-            .removeAttribute('href');
-
-        document.getElementById('newTeamEvaluationLink')?.remove();
+        for (const id of [
+            'teamPlayersContainer', 'teamCriteriaContainer', 'teamBlocksContainer'
+        ]) {
+            document.getElementById(id).replaceChildren();
+        }
         showMessage(
             'Het team kon niet worden geladen of je hebt geen toegang.',
             'danger'
