@@ -2,12 +2,59 @@
 // Speelstersbeheer
 
 let availableTeams = [];
+const playerTeamRoles = new Map();
+const playerTeamRoleLabels = Object.freeze({
+    owner: 'Teameigenaar',
+    head_coach: 'Hoofdtrainer',
+    assistant_coach: 'Assistent-trainer'
+});
+
+async function fetchPlayerTeamRole(teamId) {
+    try {
+        const { data, error } = await supabaseClient.rpc(
+            'get_my_team_role', { p_team_id: teamId }
+        );
+        if (error) throw error;
+        return typeof data === 'string' &&
+            Object.prototype.hasOwnProperty.call(playerTeamRoleLabels, data)
+            ? data : null;
+    } catch (error) {
+        console.error('Teamrol ophalen mislukt:', error?.code || 'onbekend');
+        return null;
+    }
+}
+
+function canManagePlayerTeam(teamId) {
+    const role = playerTeamRoles.get(teamId);
+    return role === 'owner' || role === 'head_coach';
+}
+
+function manageablePlayerTeams() {
+    return availableTeams.filter(team => canManagePlayerTeam(team.id));
+}
+
+function canAddPlayerForFilter() {
+    const selected = document.getElementById('teamFilter').value;
+    return selected ? canManagePlayerTeam(selected) : manageablePlayerTeams().length > 0;
+}
+
+function refreshPlayerAddAction() {
+    const canAdd = canAddPlayerForFilter();
+    const button = document.getElementById('addPlayerButton');
+    button.hidden = !canAdd;
+    button.disabled = !canAdd;
+
+    const description = document.getElementById('playersPageDescription');
+    description.textContent = canAdd
+        ? 'Bekijk speelsters en beheer de profielen van teams waarvoor je bevoegd bent.'
+        : 'Bekijk de speelsters van jouw teams.';
+}
 const teamPageParams = new URLSearchParams(window.location.search);
 const requestedTeamId = teamPageParams.get("team");
 
 
 // Teams ophalen uit Supabase
-async function loadPlayerTeams(user) {
+async function loadPlayerTeams() {
 
     const teamFilter =
         document.getElementById('teamFilter');
@@ -19,13 +66,15 @@ async function loadPlayerTeams(user) {
         document.getElementById('addPlayerButton');
 
     addPlayerButton.disabled = true;
+    addPlayerButton.hidden = true;
+    availableTeams = [];
+    playerTeamRoles.clear();
 
     try {
 
         const { data, error } = await supabaseClient
             .from('teams')
             .select('id, name, season')
-            .eq('trainer_id', user.id)
             .order('name', { ascending: true });
 
         if (error) {
@@ -33,6 +82,15 @@ async function loadPlayerTeams(user) {
         }
 
         availableTeams = data || [];
+
+        // Leesrechten volgen RLS; beheerrechten volgen de actuele rol per team.
+        const roles = await Promise.all(
+            availableTeams.map(team => fetchPlayerTeamRole(team.id))
+        );
+        availableTeams.forEach((team, i) => playerTeamRoles.set(team.id, roles[i]));
+        if (roles.some(role => role === null)) {
+            showMessage('Niet alle teamrollen konden worden vastgesteld. Toevoegen blijft voor die teams geblokkeerd.', 'warning');
+        }
 
         // Keuzelijsten leegmaken
         teamFilter.replaceChildren(
@@ -43,30 +101,26 @@ async function loadPlayerTeams(user) {
             new Option('Selecteer een team', '')
         );
 
-        // Teams toevoegen aan beide keuzelijsten
+        // Filter: alle toegankelijke teams. Formulier: uitsluitend beheerbare teams.
         availableTeams.forEach(team => {
+            const roleLabel = playerTeamRoleLabels[playerTeamRoles.get(team.id)] || 'Rol niet beschikbaar';
+            const label = `${team.name} - ${team.season || '-'} · ${roleLabel}`;
+            teamFilter.add(new Option(label, team.id));
 
-            const label =
-                `${team.name} - ${team.season}`;
-
-            teamFilter.add(
-                new Option(label, team.id)
-            );
-
-            playerTeam.add(
-                new Option(label, team.id)
-            );
-
+            if (canManagePlayerTeam(team.id)) {
+                playerTeam.add(new Option(label, team.id));
+            }
         });
 
         if (availableTeams.length === 0) {
 
             showMessage(
-                'Maak eerst een team aan voordat je speelsters toevoegt.',
+                'Je hebt nog geen toegankelijk team. Maak een eigen team aan of laat je koppelen aan een team.',
                 'warning'
             );
 
             teamFilter.disabled = true;
+            refreshPlayerAddAction();
 
             return;
 
@@ -77,16 +131,23 @@ async function loadPlayerTeams(user) {
 
             teamFilter.value = availableTeams[0].id;
 
-            playerTeam.value = availableTeams[0].id;
-
         }
+
+        const editableTeams = manageablePlayerTeams();
+        playerTeam.value = editableTeams.length === 1 ? editableTeams[0].id : '';
 
         teamFilter.disabled = false;
 
-        addPlayerButton.disabled = false;
+        refreshPlayerAddAction();
 
     } catch (error) {
 
+        availableTeams = [];
+        playerTeamRoles.clear();
+        teamFilter.disabled = true;
+        teamFilter.replaceChildren(new Option('Alle teams', ''));
+        playerTeam.replaceChildren(new Option('Selecteer een team', ''));
+        refreshPlayerAddAction();
         console.error(
             'Teams ophalen mislukt:',
             error
@@ -111,7 +172,13 @@ function initializePlayerForm() {
     const form =
         document.getElementById('addPlayerForm');
 
-    modalElement.addEventListener('show.bs.modal', () => {
+    modalElement.addEventListener('show.bs.modal', event => {
+
+        if (!canAddPlayerForFilter()) {
+            event.preventDefault();
+            showMessage('Je hebt geen rechten om hier een speelster toe te voegen.', 'warning');
+            return;
+        }
 
         form.reset();
 
@@ -124,15 +191,10 @@ function initializePlayerForm() {
         const playerTeam =
             document.getElementById('playerTeam');
 
-        if (selectedTeam) {
-
-            playerTeam.value = selectedTeam;
-
-        } else if (availableTeams.length === 1) {
-
-            playerTeam.value = availableTeams[0].id;
-
-        }
+        const editableTeams = manageablePlayerTeams();
+        playerTeam.value = canManagePlayerTeam(selectedTeam)
+            ? selectedTeam : editableTeams.length === 1 ? editableTeams[0].id : '';
+        document.getElementById('savePlayerButton').disabled = false;
 
         // Geboortedatum mag niet in de toekomst liggen
         const today = new Date();
@@ -196,8 +258,8 @@ function initializePlayerSave() {
     }
 
 
-    // Opslaanknop activeren
-    saveButton.disabled = false;
+    // Activeren gebeurt uitsluitend bij een toegestaan formulier.
+    saveButton.disabled = true;
 
 
     // Sluiten tijdens opslaan voorkomen
@@ -265,11 +327,11 @@ function initializePlayerSave() {
         }
 
 
-        // Controleren of het team beschikbaar is
-        if (!availableTeams.some(team => team.id === teamId)) {
+        // Controleer ook een handmatig aangepaste selectiewaarde.
+        if (!canAddPlayerForFilter() || !canManagePlayerTeam(teamId)) {
 
             showPlayerMessage(
-                'Het geselecteerde team is niet beschikbaar.'
+                'Je hebt geen rechten om een speelster aan dit team toe te voegen.'
             );
 
             return;
@@ -364,6 +426,19 @@ function initializePlayerSave() {
 
         try {
 
+            // Hercontrole bij opslaan; de database past daarnaast zelf RLS toe.
+            const freshRole = await fetchPlayerTeamRole(teamId);
+            playerTeamRoles.set(teamId, freshRole);
+            if (!canManagePlayerTeam(teamId)) {
+                const teamSelect = document.getElementById('playerTeam');
+                for (const option of Array.from(teamSelect.options)) {
+                    if (option.value === teamId) option.remove();
+                }
+                refreshPlayerAddAction();
+                showPlayerMessage('Je hebt niet langer rechten om speelsters aan dit team toe te voegen.');
+                return;
+            }
+
             const { error } = await supabaseClient
                 .from('players')
                 .insert(playerData);
@@ -421,9 +496,7 @@ function initializePlayerSave() {
         } finally {
 
             saving = false;
-
-            saveButton.disabled = false;
-
+            saveButton.disabled = !canAddPlayerForFilter();
             saveButton.innerHTML = `
                 <i class="bi bi-floppy me-1"></i>
                 Speelster opslaan
@@ -532,7 +605,9 @@ function renderPlayers(players) {
                 </h5>
 
                 <p class="text-muted mb-0">
-                    Pas de filters aan of voeg een speelster toe.
+                    ${canAddPlayerForFilter()
+                        ? 'Pas de filters aan of voeg een speelster toe.'
+                        : 'Pas de filters aan om andere speelsters te bekijken.'}
                 </p>
 
             </div>
@@ -761,6 +836,8 @@ function renderPlayers(players) {
 // Speelsters zoeken en filteren
 function applyPlayerFilters() {
 
+    refreshPlayerAddAction();
+
     const teamId =
         document.getElementById('teamFilter').value;
 
@@ -884,12 +961,13 @@ initializePlayerForm();
 
 initializePlayerSave();
 
-await loadPlayerTeams(user);
+await loadPlayerTeams();
 
 const requestedTeam = availableTeams.find(team => team.id === requestedTeamId);
 if (requestedTeam) {
     document.getElementById('teamFilter').value = requestedTeam.id;
-    document.getElementById('playerTeam').value = requestedTeam.id;
+    document.getElementById('playerTeam').value =
+        canManagePlayerTeam(requestedTeam.id) ? requestedTeam.id : '';
     const backLink = document.querySelector('main > a[href="index.html"]');
     if (backLink) {
         backLink.href = 'team.html?id=' + encodeURIComponent(requestedTeam.id);
@@ -904,7 +982,11 @@ if (requestedTeam && teamPageParams.get('add') === '1') {
     const url = new URL(window.location.href);
     url.searchParams.delete('add');
     window.history.replaceState(null, '', url.href);
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('addPlayerModal')).show();
+    if (canManagePlayerTeam(requestedTeam.id)) {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('addPlayerModal')).show();
+    } else {
+        showMessage('Je hebt geen rechten om aan dit team een speelster toe te voegen.', 'warning');
+    }
 } else if (requestedTeamId && !requestedTeam) {
     showMessage('Het geselecteerde team is niet beschikbaar.', 'warning');
 }
