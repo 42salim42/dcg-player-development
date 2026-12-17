@@ -1,7 +1,59 @@
 'use strict';
 (() => {
 const el=id=>document.getElementById(id);
-let teams=[],players=[],blocks=[],generation=0;
+let teams=[],players=[],blocks=[],generation=0,chartGeneration=0,chartPlayer=undefined,viewerId=null;
+const roles=new Map();
+const roleLabels={owner:'Teameigenaar',head_coach:'Hoofdtrainer',assistant_coach:'Assistent-trainer'};
+const canCreate=teamId=>roles.has(teamId);
+async function loadRoles(){
+    for(const t of teams){
+        try{
+            const {data,error}=await supabaseClient.rpc('get_my_team_role',{p_team_id:t.id});
+            if(error)throw error;
+            if(Object.prototype.hasOwnProperty.call(roleLabels,data))roles.set(t.id,data);
+        }catch(e){console.warn('Teamrol niet beschikbaar',e?.code);}
+    }
+}
+async function loadAuthorNames(evaluations){
+    const map=new Map(),ids=[...new Set(evaluations.map(e=>e.trainer_id).filter(Boolean))];
+    for(let start=0;start<ids.length;start+=100){
+        try{
+            const {data,error}=await supabaseClient.from('profiles').select('id,full_name').in('id',ids.slice(start,start+100));
+            if(error)throw error;
+            for(const p of data||[])if(typeof p.full_name==='string'&&p.full_name.trim())map.set(p.id,p.full_name.trim());
+        }catch(e){console.warn('Naam beoordelaar niet beschikbaar',e?.code);}
+    }
+    return map;
+}
+function authorLabel(e,names){
+    const name=names.get(e.trainer_id);
+    return e.trainer_id===viewerId?(name?name+' (jij)':'Jij'):(name||'Andere trainer (naam niet beschikbaar)');
+}
+async function openNew(kind){
+    const teamId=el('teamSelect').value,playerId=el('playerSelect').value;
+    const player=players.find(p=>p.id===playerId&&p.team_id===teamId&&p.active);
+    if(!player||!canCreate(teamId))return;
+    const button=el(kind==='goal'?'addGoalButton':'addHomeworkButton');button.disabled=true;
+    try{
+        if(!await requireAuth())return;
+        const {data:p,error:playerError}=await supabaseClient.from('players').select('id,team_id,active').eq('id',playerId).maybeSingle();
+        if(playerError)throw playerError;
+        const {data:role,error}=await supabaseClient.rpc('get_my_team_role',{p_team_id:teamId});
+        if(error)throw error;
+        if(!Object.prototype.hasOwnProperty.call(roleLabels,role)){roles.delete(teamId);throw new Error('Geen toegang');}
+        roles.set(teamId,role);
+        if(!p||!p.active||p.team_id!==teamId)throw new Error('Speelster niet beschikbaar');
+        if(el('teamSelect').value!==teamId||el('playerSelect').value!==playerId)return;
+        location.assign(kind==='goal'?url({new:'1'}):hwUrl({new:'1'}));
+    }catch(e){showMessage('Toevoegen is niet beschikbaar. Vernieuw de pagina om de teamrechten opnieuw te controleren.','warning');}
+    finally{const selected=players.find(p=>p.id===el('playerSelect').value&&p.team_id===el('teamSelect').value);updateActions(selected);}
+}
+function updateActions(p){
+    const teamId=el('teamSelect').value;
+    el('developmentRole').textContent=teamId?(roles.has(teamId)?'Jouw rol: '+roleLabels[roles.get(teamId)]:'Teamrechten niet bevestigd. Toevoegen is niet beschikbaar.'):'';
+    el('addGoalButton').disabled=!p?.active||!canCreate(teamId);
+    el('addHomeworkButton').disabled=!p?.active||!canCreate(teamId);
+}
 const labels={open:'Open',in_progress:'In uitvoering',completed:'Afgerond'};
 const date=d=>d?d.split('-').reverse().join('-'):'Geen streefdatum';
 function node(tag,cls,text){const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;}
@@ -27,7 +79,7 @@ async function loadRadar(player,seq){
     const api=window.DCGCharts;
     if(!api || !window.Chart)throw new Error('Grafiekmodule niet geladen.');
     const model=await api.load(player.id);
-    if(seq!==generation)return;
+    if(seq!==chartGeneration)return;
     if(!model.evaluations.length || !model.scores.length){root.textContent='Nog geen evaluaties met scores.';return;}
     root.replaceChildren();
     root.append(node('h6','fw-bold','Ontwikkelprofiel'),node('p','text-muted small','Vergelijk evaluaties per ontwikkelblok. De grafiekselectie staat los van het filter voor evaluatiegeschiedenis. Ontbrekende scores worden niet ingevuld.'));
@@ -45,7 +97,11 @@ async function loadRadar(player,seq){
       const row=node('div','border rounded p-2','');const label=node('label','d-flex align-items-center gap-2 mb-2','');
       const check=document.createElement('input');check.type='checkbox';check.className='form-check-input mt-0';check.checked=true;label.append(check,document.createTextNode(group.name));
       const select=document.createElement('select');select.className='form-select form-select-sm';select.setAttribute('aria-label','Evaluatie '+group.name);
-      evals.slice().reverse().forEach((e,i)=>select.append(new Option(date(e.evaluation_date)+(i===0?' (laatste)':''),e.id)));
+      evals.slice().reverse().forEach((e,i)=>{
+        const sameDate=evals.filter(x=>x.evaluation_date===e.evaluation_date);
+        const duplicate=sameDate.length>1?' · meting '+(sameDate.findIndex(x=>x.id===e.id)+1):'';
+        select.append(new Option(date(e.evaluation_date)+(e.trainer_name?' · '+e.trainer_name:'')+duplicate+(i===0?' (laatste)':''),e.id));
+      });
       select.value=latest.find(e=>(e.block_id??null)===group.id)?.id||evals[evals.length-1].id;
       row.append(label,select);controls.append(row);choices.push({check,select});
     }
@@ -76,9 +132,14 @@ async function loadRadar(player,seq){
     function drawHistory(){const data=api.historyData(model,picker.value);const values=data.datasets[0].data.filter(v=>v!==null);api.destroy(line);lineWrap.hidden=!values.length;hint.textContent=values.length?'Eerste score: '+values[0]+' · Laatste score: '+values[values.length-1]+' · Verschil: '+(values.length<2?'—':(values[values.length-1]-values[0]>0?'+':'')+(values[values.length-1]-values[0])):'Nog geen scores voor dit criterium.';if(values.length)try{api.render(line,'line',data);}catch(err){lineWrap.hidden=true;hint.textContent='Lijngrafiek kon niet worden weergegeven.';console.error(err);}}
     picker.addEventListener('change',drawHistory);drawHistory();
 
-  }catch(err){if(seq===generation){root.textContent='Grafieken konden niet worden geladen. Vernieuw de pagina.';console.error(err);}}
+  }catch(err){if(seq===chartGeneration){root.textContent='Grafieken konden niet worden geladen. Vernieuw de pagina.';console.error(err);}}
 }
 
-async function refresh(){const seq=++generation,p=players.find(p=>p.id===el('playerSelect').value&&p.team_id===el('teamSelect').value),b=el('blockSelect').value;clearMessage();el('manageGoalsLink').href=url();el('addGoalButton').disabled=!p?.active;el('addHomeworkButton').disabled=!p?.active;el('manageHomeworkLink').href=hwUrl();reset(p?'Laden…':'Selecteer een speelster.');void loadRadar(p,seq);if(!p)return;try{const [goals,homework,evaluations]=await Promise.all([all('development_goals','id,title,description,category,status,target_date',q=>q.eq('player_id',p.id)),all('homework','id,title,completed',q=>q.eq('player_id',p.id)),all('evaluations','id,evaluation_date,development_blocks(name)',q=>{q=q.eq('player_id',p.id);return b?q.eq('block_id',b):q;})]);if(seq!==generation)return;el('evaluationCount').textContent=evaluations.length;el('openGoalsCount').textContent=goals.filter(g=>g.status!=='completed').length;el('completedGoalsCount').textContent=goals.filter(g=>g.status==='completed').length;el('homeworkCount').textContent=homework.filter(h=>!h.completed).length;const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;goals.sort((a,b)=>(a.status==='completed')-(b.status==='completed')||(a.target_date||'9999').localeCompare(b.target_date||'9999'));renderList('goalsContainer',goals,'Geen ontwikkeldoelen.',g=>{const c=node('article','goal-row','');c.append(node('h6','fw-bold',g.title),node('p','text-muted mb-1',[g.category,labels[g.status]].filter(Boolean).join(' · ')));if(g.description)c.append(node('p','mb-1',g.description));const overdue=g.status!=='completed'&&g.target_date&&g.target_date<today;c.append(node('p',overdue?'text-warning mb-1':'text-muted mb-1',date(g.target_date)+(overdue?' · Streefdatum verstreken':'')),link(url({goal:g.id}),'Ontwikkeldoel bekijken'));return c;});renderList('homeworkContainer',homework,'Geen huiswerk.',h=>{const c=node('article','goal-row',h.title+' · '+(h.completed?'Afgerond':'Open'));c.append(document.createElement('br'),link(hwUrl({homework:h.id}),'Huiswerk bekijken'));return c;});evaluations.sort((a,b)=>b.evaluation_date.localeCompare(a.evaluation_date));renderList('evaluationsContainer',evaluations,'Geen evaluaties.',e=>{const c=node('article','goal-row','');c.append(node('p','mb-1',date(e.evaluation_date)+' · '+(e.development_blocks?.name||'Zonder ontwikkelblok')),link('evaluatiedetail.html?id='+encodeURIComponent(e.id),'Evaluatie bekijken'));return c;});}catch(e){if(seq!==generation)return;reset('Gegevens konden niet worden geladen.');showMessage('Laden mislukt. Vernieuw de pagina.','danger');}}
-document.addEventListener('DOMContentLoaded',async()=>{try{if(!await requireAuth())return;[teams,players,blocks]=await Promise.all([all('teams','id,name,season'),all('players','id,team_id,first_name,last_name,active'),all('development_blocks','id,team_id,name')]);options('teamSelect','Selecteer een team',teams.map(t=>[t.id,t.name+' · '+t.season]));el('teamSelect').disabled=false;el('teamSelect').addEventListener('change',teamChanged);el('playerSelect').addEventListener('change',refresh);el('blockSelect').addEventListener('change',refresh);const manage=link('huiswerk.html','Alle huiswerkopdrachten beheren');manage.id='manageHomeworkLink';el('homeworkContainer').before(manage);el('addHomeworkButton').addEventListener('click',()=>location.assign(hwUrl({new:'1'})));el('addGoalButton').addEventListener('click',()=>location.assign(url({new:'1'})));const params=new URLSearchParams(location.search),requested=players.find(p=>p.id===params.get('player'));if(requested)el('teamSelect').value=requested.team_id;else if(teams.some(t=>t.id===params.get('team')))el('teamSelect').value=params.get('team');else if(teams.length===1)el('teamSelect').value=teams[0].id;teamChanged();if(requested){el('playerSelect').value=requested.id;refresh();}}catch(e){showMessage('Selecties konden niet worden geladen.','danger');}});
+async function refresh(){const seq=++generation,p=players.find(p=>p.id===el('playerSelect').value&&p.team_id===el('teamSelect').value),b=el('blockSelect').value;clearMessage();el('manageGoalsLink').href=url();updateActions(p);el('manageHomeworkLink').href=hwUrl();reset(p?'Laden…':'Selecteer een speelster.');if(chartPlayer!==(p?.id??null)){chartPlayer=p?.id??null;void loadRadar(p,++chartGeneration);}if(!p)return;try{const [goals,homework,evaluations]=await Promise.all([all('development_goals','id,title,description,category,status,target_date',q=>q.eq('player_id',p.id)),all('homework','id,title,completed',q=>q.eq('player_id',p.id)),all('evaluations','id,trainer_id,evaluation_date,created_at,development_blocks(name)',q=>{q=q.eq('player_id',p.id);return b?q.eq('block_id',b):q;})]);if(seq!==generation)return;const authorNames=await loadAuthorNames(evaluations);if(seq!==generation)return;el('evaluationCount').textContent=evaluations.length;el('openGoalsCount').textContent=goals.filter(g=>g.status!=='completed').length;el('completedGoalsCount').textContent=goals.filter(g=>g.status==='completed').length;el('homeworkCount').textContent=homework.filter(h=>!h.completed).length;const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;goals.sort((a,b)=>(a.status==='completed')-(b.status==='completed')||(a.target_date||'9999').localeCompare(b.target_date||'9999'));renderList('goalsContainer',goals,'Geen ontwikkeldoelen.',g=>{const c=node('article','goal-row','');c.append(node('h6','fw-bold',g.title),node('p','text-muted mb-1',[g.category,labels[g.status]].filter(Boolean).join(' · ')));if(g.description)c.append(node('p','mb-1',g.description));const overdue=g.status!=='completed'&&g.target_date&&g.target_date<today;c.append(node('p',overdue?'text-warning mb-1':'text-muted mb-1',date(g.target_date)+(overdue?' · Streefdatum verstreken':'')),link(url({goal:g.id}),'Ontwikkeldoel bekijken'));return c;});renderList('homeworkContainer',homework,'Geen huiswerk.',h=>{const c=node('article','goal-row',h.title+' · '+(h.completed?'Afgerond':'Open'));c.append(document.createElement('br'),link(hwUrl({homework:h.id}),'Huiswerk bekijken'));return c;});evaluations.sort((a,b)=>b.evaluation_date.localeCompare(a.evaluation_date)||(b.created_at||'').localeCompare(a.created_at||'')||b.id.localeCompare(a.id));renderList('evaluationsContainer',evaluations,'Geen evaluaties.',e=>{const c=node('article','goal-row','');c.append(node('p','mb-1',date(e.evaluation_date)+' · '+(e.development_blocks?.name||'Zonder ontwikkelblok')),node('p','text-muted mb-1','Beoordeeld door: '+authorLabel(e,authorNames)),link('evaluatiedetail.html?id='+encodeURIComponent(e.id),'Evaluatie bekijken'));return c;});}catch(e){if(seq!==generation)return;reset('Gegevens konden niet worden geladen.');showMessage('Laden mislukt. Vernieuw de pagina.','danger');}}
+document.addEventListener('DOMContentLoaded',async()=>{try{const user=await requireAuth();if(!user)return;viewerId=user.id;[teams,players,blocks]=await Promise.all([all('teams','id,name,season'),all('players','id,team_id,first_name,last_name,active'),all('development_blocks','id,team_id,name')]);await loadRoles();options('teamSelect','Selecteer een team',teams.map(t=>[t.id,[t.name,t.season,roleLabels[roles.get(t.id)]||'Alleen bekijken'].filter(Boolean).join(' · ')]));el('teamSelect').disabled=false;el('teamSelect').addEventListener('change',teamChanged);el('playerSelect').addEventListener('change',refresh);el('blockSelect').addEventListener('change',refresh);el('addHomeworkButton').addEventListener('click',()=>openNew('homework'));el('addGoalButton').addEventListener('click',()=>openNew('goal'));const params=new URLSearchParams(location.search),requestedTeam=params.get('team'),requestedPlayer=params.get('player'),requested=players.find(p=>p.id===requestedPlayer);
+if((requestedTeam&&!teams.some(t=>t.id===requestedTeam))||(requestedPlayer&&(!requested||!teams.some(t=>t.id===requested.team_id)||(requestedTeam&&requested.team_id!==requestedTeam)))){
+    teamChanged();showMessage('Het gekozen team of de speelster is niet beschikbaar. Selecteer een toegankelijk team.','warning');return;
+}
+if(requested)el('teamSelect').value=requested.team_id;else if(requestedTeam)el('teamSelect').value=requestedTeam;else if(teams.length===1)el('teamSelect').value=teams[0].id;
+teamChanged();if(requested){el('playerSelect').value=requested.id;refresh();}}catch(e){showMessage('Selecties konden niet worden geladen.','danger');}});
 })();
