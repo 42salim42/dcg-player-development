@@ -116,6 +116,10 @@
             margin-bottom: 0;
         }
 
+        #trainerManagementTile[hidden] {
+            display: none !important;
+        }
+
         .menu-disabled {
             opacity: 0.5;
             cursor: not-allowed;
@@ -412,7 +416,7 @@
 
                         <h5>Speelsters</h5>
 
-                        <p>Beheer spelersprofielen.</p>
+                        <p id="playersMenuDescription">Bekijk spelersprofielen.</p>
 
                     </a>
 
@@ -443,6 +447,23 @@
                         <h5>Rapporten</h5>
 
                         <p>Genereer spelersrapporten.</p>
+
+                    </a>
+
+                </div>
+
+                <div id="trainerManagementTile"
+                     class="col-6 col-lg-4"
+                     hidden>
+
+                    <a href="trainerbeheer.html"
+                       class="menu-card">
+
+                        <i class="bi bi-person-gear menu-icon"></i>
+
+                        <h5>Trainerbeheer</h5>
+
+                        <p>Beheer trainers en teamtoegang.</p>
 
                     </a>
 
