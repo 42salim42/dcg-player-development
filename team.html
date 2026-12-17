@@ -84,6 +84,13 @@
             color: #ffffff;
         }
 
+        #teamPageContent[hidden],
+        #teamOwnerActions[hidden],
+        [data-team-manage-only][hidden],
+        #teamLoadingStatus[hidden] {
+            display: none !important;
+        }
+
         .menu-disabled {
             opacity: 0.5;
             cursor: not-allowed;
@@ -164,6 +171,12 @@
         <div id="messageContainer"
              class="mt-3"></div>
 
+        <div id="teamLoadingStatus" class="stat-label mt-4" role="status">
+            Teamgegevens laden...
+        </div>
+
+        <div id="teamPageContent" hidden>
+
         <!-- Teamgegevens -->
 
         <div class="stat-card mt-4">
@@ -188,11 +201,13 @@
 
                     </div>
 
+                    <span id="teamRoleBadge" class="badge mt-2"></span>
+
                 </div>
 
             </div>
 
-            <div class="d-flex flex-wrap gap-2 mt-4">
+            <div id="teamOwnerActions" class="d-flex flex-wrap gap-2 mt-4" hidden>
 
                 <button id="editTeamButton"
                         class="btn btn-outline-light"
@@ -215,6 +230,15 @@
                     Verwijderen
 
                 </button>
+
+                <a id="teamTrainerManagementLink"
+                   class="btn btn-outline-light menu-disabled"
+                   aria-disabled="true">
+
+                    <i class="bi bi-person-gear me-1"></i>
+                    Trainerbeheer
+
+                </a>
 
             </div>
 
@@ -321,17 +345,17 @@
             <div class="col-6 col-lg-3">
 
                 <a id="managePlayersLink"
-                   href="spelers.html"
-                   class="menu-card">
+                   class="menu-card menu-disabled"
+                   aria-disabled="true">
 
                     <i class="bi bi-people stat-icon"></i>
 
                     <div class="fw-bold mt-2">
-                        Speelsters beheren
+                        Speelsters bekijken
                     </div>
 
                     <div class="stat-label mt-2">
-                        Beheer spelersprofielen.
+                        Bekijk spelersprofielen.
                     </div>
 
                 </a>
@@ -345,11 +369,11 @@
                     <i class="bi bi-list-check stat-icon"></i>
 
                     <div class="fw-bold mt-2">
-                        Criteria beheren
+                        Criteria bekijken
                     </div>
 
                     <div class="stat-label mt-2">
-                        Beheer evaluatiecriteria.
+                        Bekijk evaluatiecriteria.
                     </div>
 
                 </a>
@@ -367,7 +391,7 @@
                     </div>
 
                     <div class="stat-label mt-2">
-                        Beheer ontwikkelperiodes.
+                        Bekijk ontwikkelperiodes.
                     </div>
 
                 </a>
@@ -377,8 +401,8 @@
             <div class="col-6 col-lg-3">
 
                 <a id="manageEvaluationsLink"
-                   href="evaluatie.html"
-                   class="menu-card">
+                   class="menu-card menu-disabled"
+                   aria-disabled="true">
 
                     <i class="bi bi-clipboard-check stat-icon"></i>
 
@@ -409,7 +433,8 @@
             <button id="addPlayerButton"
                     class="btn btn-dcg"
                     type="button"
-                    disabled>
+                    data-team-manage-only
+                    hidden disabled>
 
                 <i class="bi bi-plus-lg"></i>
 
@@ -442,16 +467,17 @@
 
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 mb-3">
             <h3 class="section-title m-0">Criteria</h3>
-            <button id="addTeamCriterionButton" class="btn btn-dcg" disabled><i class="bi bi-plus-lg"></i> Criterium toevoegen</button>
+            <button id="addTeamCriterionButton" class="btn btn-dcg" type="button" data-team-manage-only hidden disabled><i class="bi bi-plus-lg"></i> Criterium toevoegen</button>
         </div>
         <div id="teamCriteriaContainer" aria-live="polite"></div>
         <a id="allTeamCriteriaLink" class="btn btn-outline-light mt-3" aria-disabled="true">Alle criteria bekijken <i class="bi bi-arrow-right"></i></a>
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 mb-3">
             <h3 class="section-title m-0">Ontwikkelblokken</h3>
-            <button id="addTeamBlockButton" class="btn btn-dcg" disabled><i class="bi bi-plus-lg"></i> Ontwikkelblok toevoegen</button>
+            <button id="addTeamBlockButton" class="btn btn-dcg" type="button" data-team-manage-only hidden disabled><i class="bi bi-plus-lg"></i> Ontwikkelblok toevoegen</button>
         </div>
         <div id="teamBlocksContainer" aria-live="polite"></div>
         <a id="allTeamBlocksLink" class="btn btn-outline-light mt-3" aria-disabled="true">Alle ontwikkelblokken bekijken <i class="bi bi-arrow-right"></i></a>
+        </div>
     </main>
     <!-- Modal team wijzigen -->
 
