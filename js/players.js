@@ -48,6 +48,7 @@ function refreshPlayerAddAction() {
     description.textContent = canAdd
         ? 'Bekijk speelsters en beheer de profielen van teams waarvoor je bevoegd bent.'
         : 'Bekijk de speelsters van jouw teams.';
+    window.DCGPlayerImport?.sync();
 }
 const teamPageParams = new URLSearchParams(window.location.search);
 const requestedTeamId = teamPageParams.get("team");
