@@ -3,6 +3,61 @@
 // Individueel spelersprofiel
 
 let currentPlayer = null;
+let currentPlayerTeamRole = null;
+
+const playerProfileRoleLabels = Object.freeze({
+    owner: { label: 'Teameigenaar', badge: 'text-bg-success' },
+    head_coach: { label: 'Hoofdtrainer', badge: 'text-bg-primary' },
+    assistant_coach: { label: 'Assistent-trainer', badge: 'text-bg-secondary' }
+});
+
+function canManagePlayerProfile() {
+    return Boolean(currentPlayer) &&
+        (currentPlayerTeamRole === 'owner' || currentPlayerTeamRole === 'head_coach');
+}
+
+async function fetchPlayerProfileTeamRole(teamId) {
+    const { data, error } = await supabaseClient.rpc(
+        'get_my_team_role', { p_team_id: teamId }
+    );
+    if (error) throw error;
+    if (typeof data !== 'string' ||
+        !Object.prototype.hasOwnProperty.call(playerProfileRoleLabels, data)) {
+        throw new Error('Geen geldige teamrol.');
+    }
+    return data;
+}
+
+function refreshPlayerProfileActions() {
+    const canManage = canManagePlayerProfile();
+    for (const id of ['editPlayerButton', 'deletePlayerButton']) {
+        const button = document.getElementById(id);
+        button.hidden = !canManage;
+        button.disabled = !canManage;
+    }
+    const badge = document.getElementById('profileTrainerRole');
+    const info = currentPlayerTeamRole ? playerProfileRoleLabels[currentPlayerTeamRole] : null;
+    badge.className = 'badge mt-2 ' + (info?.badge || 'text-bg-secondary');
+    badge.textContent = info ? 'Jouw rol: ' + info.label : 'Trainerrol niet beschikbaar';
+}
+
+// Hercontrole bij schrijven; de database controleert de bevoegdheid opnieuw.
+async function assertCanManagePlayerProfile(teamId) {
+    if (!currentPlayer || currentPlayer.team_id !== teamId) {
+        throw new Error('Ongeldig spelersprofiel.');
+    }
+    try {
+        currentPlayerTeamRole = await fetchPlayerProfileTeamRole(teamId);
+    } catch (error) {
+        currentPlayerTeamRole = null;
+        refreshPlayerProfileActions();
+        throw error;
+    }
+    refreshPlayerProfileActions();
+    if (!canManagePlayerProfile()) {
+        throw new Error('Geen beheerrechten voor deze speelster.');
+    }
+}
 
 
 // Spelers-ID ophalen uit de URL
@@ -175,6 +230,12 @@ document.getElementById('profileAge')
             if (currentPlayer?.active) location.href = 'evaluatie.html?' + new URLSearchParams({team: currentPlayer.team_id, player: currentPlayer.id});
         };
     }
+    // Na een wijziging van de actieve status blijven deze acties synchroon.
+    for (const id of ['addGoalButton', 'addHomeworkButton']) {
+        const button = document.getElementById(id);
+        if (button) button.disabled = !player.active;
+    }
+
     // Paginatitel aanpassen
     document.title =
         `${fullName} | DCG Player Development`;
@@ -1054,8 +1115,9 @@ function renderPlayerHomework(homework) {
 
 }
 
-// Wijzigingsformulier initialiseren (nog zonder database-update)
+// Wijzigingsformulier initialiseren.
 function initializeEditPlayerForm() {
+    if (!canManagePlayerProfile()) return;
     const modal = document.getElementById('editPlayerModal');
     const form = document.getElementById('editPlayerForm');
     const button = document.getElementById('editPlayerButton');
@@ -1083,12 +1145,13 @@ function initializeEditPlayerForm() {
         else if (!allowed(data.position,['Keeper','Verdediging','Middenveld','Aanval']) || !allowed(data.preferred_foot,['Links','Rechts','Beide']) || !allowed(data.player_role,['Basisspeelster','Wisselspeelster','Aanvoerder','Vice-aanvoerder'])) error = 'Kies een geldige voetbaloptie.';
         else if (!form.checkValidity()) error = 'Controleer de ingevulde velden.';
         const changed = original !== null && Object.keys(data).some(key => data[key] !== original[key]);
+        if (!canManagePlayerProfile()) error = 'Je hebt geen beheerrechten meer voor deze speelster.';
         save.disabled = saving || !!error || !changed;
         message(error || (changed ? 'Je kunt de wijzigingen opslaan.' : 'Er zijn nog geen wijzigingen.'), !!error);
         return !error && changed;
     }
     modal.addEventListener('show.bs.modal', event => {
-        if (!currentPlayer || saving) { event.preventDefault(); return; }
+        if (!canManagePlayerProfile() || saving) { event.preventDefault(); return; }
         form.reset();
         for (const [name,key] of Object.entries(fields)) {
             if (name === 'Active') field(name).checked = currentPlayer[key] === true;
@@ -1107,7 +1170,7 @@ function initializeEditPlayerForm() {
     modal.addEventListener('hide.bs.modal', event => { if (saving) event.preventDefault(); });
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (saving || !currentPlayer || !validate()) return;
+        if (saving || !canManagePlayerProfile() || !validate()) return;
         const data = read();
         const id = currentPlayer.id;
         saving = true;
@@ -1119,6 +1182,7 @@ function initializeEditPlayerForm() {
         let success = false;
         try {
             if (!await requireAuth()) return;
+            await assertCanManagePlayerProfile(currentPlayer.team_id);
             const {data: updated, error} = await supabaseClient.from('players').update(data).eq('id',id).select('id,team_id,first_name,last_name,birth_date,shirt_number,position,preferred_foot,player_role,active').single();
             if (error) throw error;
             currentPlayer = {...currentPlayer,...updated};
@@ -1132,7 +1196,7 @@ function initializeEditPlayerForm() {
         } finally {
             saving = false;
             controls.forEach((el,i) => el.disabled = previous[i]);
-            save.disabled = success || !form.checkValidity();
+            save.disabled = success || !canManagePlayerProfile() || !form.checkValidity();
         }
         if (success) {
             bootstrap.Modal.getOrCreateInstance(modal).hide();
@@ -1158,6 +1222,7 @@ async function getPlayerDeletionCounts(playerId) {
 
 // Verwijderformulier met veiligheidscontrole en DELETE.
 function initializeDeletePlayerForm() {
+    if (!canManagePlayerProfile()) return;
     const modal = document.getElementById('deletePlayerModal');
     const form = document.getElementById('deletePlayerForm');
     const button = document.getElementById('deletePlayerButton');
@@ -1172,7 +1237,7 @@ function initializeDeletePlayerForm() {
     let selected = null;
     let expectedName = '';
     function validate() {
-        confirmButton.disabled = deleting || !eligible || !selected || confirmation.value !== expectedName;
+        confirmButton.disabled = deleting || !canManagePlayerProfile() || !eligible || !selected || confirmation.value !== expectedName;
     }
     confirmation.addEventListener('input', validate);
     function status(text, type) {
@@ -1180,7 +1245,7 @@ function initializeDeletePlayerForm() {
         safety.textContent = text;
     }
     modal.addEventListener('show.bs.modal', async event => {
-        if (!currentPlayer || deleting) { event.preventDefault(); return; }
+        if (!canManagePlayerProfile() || deleting) { event.preventDefault(); return; }
         const token = ++generation;
         const player = currentPlayer;
         selected = player;
@@ -1199,6 +1264,7 @@ function initializeDeletePlayerForm() {
         status('Gekoppelde gegevens worden gecontroleerd...', 'info');
         try {
             if (!await requireAuth()) return;
+            await assertCanManagePlayerProfile(player.team_id);
             const counts = await getPlayerDeletionCounts(player.id);
             if (token !== generation) return;
             counters.forEach((el, i) => el.textContent = counts[i]);
@@ -1227,7 +1293,7 @@ function initializeDeletePlayerForm() {
     });
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (deleting || !eligible || !selected || confirmation.value !== expectedName) return;
+        if (deleting || !canManagePlayerProfile() || !eligible || !selected || confirmation.value !== expectedName) return;
         const player = selected;
         deleting = true;
         eligible = false;
@@ -1241,9 +1307,11 @@ function initializeDeletePlayerForm() {
         try {
             if (!await requireAuth()) return;
             const fresh = await loadPlayerProfile(player.id);
-            if (!fresh || [fresh.first_name, fresh.last_name].filter(Boolean).join(' ') !== expectedName) {
+            if (!fresh || fresh.team_id !== player.team_id ||
+                [fresh.first_name, fresh.last_name].filter(Boolean).join(' ') !== expectedName) {
                 throw new Error('Profiel gewijzigd of niet toegankelijk');
             }
+            await assertCanManagePlayerProfile(fresh.team_id);
             const counts = await getPlayerDeletionCounts(player.id);
             counters.forEach((el, i) => el.textContent = counts[i]);
             if (counts.some(n => n > 0)) {
@@ -1275,6 +1343,10 @@ function initializeDeletePlayerForm() {
 // Foutmelding weergeven
 function showPlayerProfileError(message) {
 
+    currentPlayerTeamRole = null;
+    currentPlayer = null;
+    refreshPlayerProfileActions();
+
     document.getElementById('playerLoading')
         .hidden = true;
 
@@ -1288,6 +1360,19 @@ function showPlayerProfileError(message) {
 
 // Spelersprofiel initialiseren
 document.addEventListener('DOMContentLoaded', async () => {
+
+    // Ook programmatisch openen van de beheerformulieren blokkeren
+    // zolang de rol niet geschikt is of niet is bevestigd.
+    for (const id of ['editPlayerModal', 'deletePlayerModal']) {
+        document.getElementById(id).addEventListener('show.bs.modal', event => {
+            if (!canManagePlayerProfile()) event.preventDefault();
+        });
+    }
+    for (const id of ['editPlayerForm', 'deletePlayerForm']) {
+        document.getElementById(id).addEventListener('submit', event => {
+            if (!canManagePlayerProfile()) event.preventDefault();
+        });
+    }
 
     try {
 
@@ -1338,6 +1423,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
 
+        // De trainerrol wordt bevestigd voordat het profiel zichtbaar wordt.
+        currentPlayerTeamRole = await fetchPlayerProfileTeamRole(currentPlayer.team_id);
+        refreshPlayerProfileActions();
+
         // Profiel vullen
         renderPlayerProfile(currentPlayer);
         const reportButton=document.getElementById('createReportButton');if(reportButton){reportButton.disabled=false;reportButton.onclick=()=>location.href='rapporten.html?team='+encodeURIComponent(currentPlayer.team_id)+'&player='+encodeURIComponent(currentPlayer.id);}
@@ -1351,8 +1440,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('playerGoalsContainer').before(manageGoals);
         const hw=document.getElementById('addHomeworkButton');hw.disabled=!currentPlayer.active;hw.onclick=()=>location.href='huiswerk.html?from=player&new=1&player='+encodeURIComponent(playerId);
         const manageHomework=document.createElement('a');manageHomework.className='btn btn-outline-light btn-sm mb-3';manageHomework.textContent='Alle huiswerkopdrachten beheren';manageHomework.href='huiswerk.html?from=player&player='+encodeURIComponent(playerId);document.getElementById('playerHomeworkContainer').before(manageHomework);
-        initializeEditPlayerForm();
-        initializeDeletePlayerForm();
+        if (canManagePlayerProfile()) {
+            initializeEditPlayerForm();
+            initializeDeletePlayerForm();
+        }
 
 
         // Laadscherm verbergen
