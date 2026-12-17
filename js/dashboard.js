@@ -73,10 +73,57 @@ async function loadDashboardStatistics() {
 
 }
 
+// Teamrollen ophalen uit de bestaande, beveiligde databasefunctie.
+const dashboardTeamRoles = Object.freeze({
+    owner: { label: 'Teameigenaar', badge: 'text-bg-success' },
+    head_coach: { label: 'Hoofdtrainer', badge: 'text-bg-primary' },
+    assistant_coach: { label: 'Assistent-trainer', badge: 'text-bg-secondary' }
+});
+
+async function getDashboardTeamRole(teamId) {
+    try {
+        const { data, error } = await supabaseClient.rpc(
+            'get_my_team_role',
+            { p_team_id: teamId }
+        );
+
+        if (error) throw error;
+
+        return typeof data === 'string' &&
+            Object.prototype.hasOwnProperty.call(dashboardTeamRoles, data)
+            ? data : null;
+
+    } catch (error) {
+        console.error('Teamrol ophalen mislukt:', error?.code || 'onbekend');
+        return null;
+    }
+}
+
+function updateDashboardTeamActions(roles) {
+    const trainerManagement = document.getElementById('trainerManagementTile');
+    const playersDescription = document.getElementById('playersMenuDescription');
+
+    // Alleen de eigenaar van minstens één team krijgt de beheerlink.
+    if (trainerManagement) {
+        trainerManagement.hidden = !roles.includes('owner');
+    }
+
+    // Iedere gekoppelde trainer kan speelsters bekijken.
+    if (playersDescription) {
+        playersDescription.textContent =
+            roles.some(role => role === 'owner' || role === 'head_coach')
+                ? 'Bekijk en beheer spelersprofielen.'
+                : 'Bekijk spelersprofielen.';
+    }
+}
+
 // Teamoverzicht ophalen
 async function loadDashboardTeams() {
 
     const container = document.getElementById('teamsContainer');
+
+    // Beheeracties blijven verborgen zolang de rollen niet bevestigd zijn.
+    updateDashboardTeamActions([]);
 
     try {
 
@@ -95,6 +142,19 @@ async function loadDashboardTeams() {
 
         if (error) {
             throw error;
+        }
+
+        const roles = await Promise.all(
+            teams.map(team => getDashboardTeamRole(team.id))
+        );
+
+        updateDashboardTeamActions(roles);
+
+        if (roles.some(role => role === null)) {
+            showMessage(
+                'Niet alle teamrollen konden worden vastgesteld. Beheeracties blijven voor deze teams verborgen.',
+                'warning'
+            );
         }
 
         container.replaceChildren();
@@ -126,8 +186,10 @@ async function loadDashboardTeams() {
         }
 
         // Teams weergeven
-        teams.forEach(team => {
+        teams.forEach((team, index) => {
 
+            const role = roles[index];
+            const roleInfo = role ? dashboardTeamRoles[role] : null;
             const playerCount = team.players?.length ?? 0;
 
             const evaluationCount = (team.players ?? [])
@@ -150,6 +212,7 @@ async function loadDashboardTeams() {
                         <div>
                             <h5 class="team-name mb-1"></h5>
                             <div class="team-season stat-label"></div>
+                            <span class="team-role badge mt-2"></span>
                         </div>
 
                     </div>
@@ -188,12 +251,28 @@ async function loadDashboardTeams() {
             column.querySelector('.team-season').textContent =
                 'Seizoen ' + (team.season || '-');
 
+            const roleBadge = column.querySelector('.team-role');
+
+            roleBadge.classList.add(roleInfo?.badge || 'text-bg-secondary');
+            roleBadge.textContent = roleInfo?.label || 'Rol niet beschikbaar';
+
+            // De server controleert zelf opnieuw de bevoegdheid op Trainerbeheer.
+            if (role === 'owner') {
+                const managementLink = document.createElement('a');
+                managementLink.href =
+                    'trainerbeheer.html?team=' + encodeURIComponent(team.id);
+                managementLink.className = 'btn btn-outline-light w-100 mt-2';
+                managementLink.textContent = 'Trainerbeheer';
+                column.querySelector('.stat-card').appendChild(managementLink);
+            }
+
             container.appendChild(column);
 
         });
 
     } catch (error) {
 
+        updateDashboardTeamActions([]);
         console.error('Teams ophalen mislukt:', error);
 
         container.innerHTML = `
