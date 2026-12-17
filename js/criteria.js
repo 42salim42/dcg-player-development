@@ -4,6 +4,79 @@
 const CRITERION_CATEGORIES = ['Techniek', 'Tactiek', 'Fysiek', 'Mentaal', 'Gedrag', 'Overig'];
 let availableCriterionTeams = [];
 
+const criterionTeamRoles = new Map();
+const criterionRoleLabels = Object.freeze({
+    owner: 'Teameigenaar',
+    head_coach: 'Hoofdtrainer',
+    assistant_coach: 'Assistent-trainer'
+});
+
+async function fetchCriterionTeamRole(teamId) {
+    try {
+        const {data, error} = await supabaseClient.rpc('get_my_team_role', {p_team_id: teamId});
+        if (error) throw error;
+        return typeof data === 'string' &&
+            Object.prototype.hasOwnProperty.call(criterionRoleLabels, data) ? data : null;
+    } catch (error) {
+        console.error('Teamrol ophalen mislukt:', error?.code || 'onbekend');
+        return null;
+    }
+}
+
+function canManageCriterionTeam(teamId) {
+    const role = criterionTeamRoles.get(teamId);
+    return role === 'owner' || role === 'head_coach';
+}
+
+function canManageSelectedCriterionTeam(teamId = document.getElementById('teamSelect').value) {
+    return teamId === document.getElementById('teamSelect').value && canManageCriterionTeam(teamId);
+}
+
+function fillCriterionTeamOptions() {
+    const teamSelect = document.getElementById('teamSelect');
+    const formTeam = document.getElementById('criterionTeam');
+    const selected = teamSelect.value;
+    teamSelect.replaceChildren(new Option('Selecteer een team', ''));
+    formTeam.replaceChildren(new Option('Selecteer een team', ''));
+    for (const team of availableCriterionTeams) {
+        const role = criterionRoleLabels[criterionTeamRoles.get(team.id)] || 'Rol niet beschikbaar';
+        const label = `${team.name} - ${team.season || '-'} · ${role}`;
+        teamSelect.add(new Option(label, team.id));
+        if (canManageCriterionTeam(team.id)) formTeam.add(new Option(label, team.id));
+    }
+    teamSelect.value = availableCriterionTeams.some(t => t.id === selected) ? selected : '';
+    teamSelect.disabled = availableCriterionTeams.length === 0;
+    formTeam.disabled = !availableCriterionTeams.some(t => canManageCriterionTeam(t.id));
+}
+
+function syncCriterionTeamActions() {
+    const selected = document.getElementById('teamSelect').value;
+    const canManage = canManageCriterionTeam(selected);
+    const addButton = document.getElementById('addCriterionButton');
+    addButton.hidden = !canManage;
+    addButton.disabled = !canManage;
+    document.getElementById('criterionTeam').value = canManage ? selected : '';
+    document.getElementById('criteriaPageDescription').textContent =
+        canManage ? 'Beheer de beoordelingscriteria per team.' : 'Bekijk de beoordelingscriteria per team.';
+    syncStandardCriteriaButton();
+}
+
+// Hercontrole vlak voor iedere mutatie; Supabase-RLS blijft leidend.
+async function assertCriterionManagement(teamId) {
+    const role = await fetchCriterionTeamRole(teamId);
+    const previous = criterionTeamRoles.get(teamId);
+    criterionTeamRoles.set(teamId, role);
+    if (previous !== role) {
+        fillCriterionTeamOptions();
+        syncCriterionTeamActions();
+        if (criteriaReady) applyCriterionFilters();
+    }
+    if (!canManageCriterionTeam(teamId)) {
+        throw Object.assign(new Error('Geen beheerrechten voor dit team.'), {code: '42501'});
+    }
+}
+
+
 function initializeCriterionForm() {
     const modal = document.getElementById('addCriterionModal');
     const form = document.getElementById('addCriterionForm');
@@ -14,8 +87,9 @@ function initializeCriterionForm() {
     const fields = [...form.querySelectorAll("input, select, textarea, button")];
     saveButton.disabled = true;
     modal.addEventListener('show.bs.modal', event => {
-        if (!availableCriterionTeams.length) {
+        if (!canManageSelectedCriterionTeam()) {
             event.preventDefault();
+            showMessage('Je hebt geen beheerrechten voor het geselecteerde team.', 'warning');
             return;
         }
         form.reset();
@@ -48,8 +122,8 @@ function initializeCriterionForm() {
         const description = document.getElementById('criterionDescription').value.trim();
         const rawOrder = document.getElementById('criterionSortOrder').value;
         const sortOrder = Number(rawOrder);
-        if (!availableCriterionTeams.some(team => team.id === teamId)) {
-            return formError('Selecteer een geldig team.');
+        if (!canManageSelectedCriterionTeam() || !canManageCriterionTeam(teamId)) {
+            return formError('Selecteer een team waarvoor je beheerrechten hebt.');
         }
         if (!name || name.length > 100) return formError('Vul een naam van 1 tot 100 tekens in.');
         if (category && !CRITERION_CATEGORIES.includes(category)) return formError('Selecteer een geldige categorie.');
@@ -70,6 +144,7 @@ function initializeCriterionForm() {
         try {
             const user = await requireAuth();
             if (!user) return;
+            await assertCriterionManagement(teamId);
             const { error } = await supabaseClient.from('criteria').insert(payload);
             if (error) throw error;
             saving = false;
@@ -92,42 +167,37 @@ function initializeCriterionForm() {
         } finally {
             saving = false;
             fields.forEach((field, index) => field.disabled = previous[index]);
+            if (!canManageSelectedCriterionTeam()) saveButton.disabled = true;
             closeButton.disabled = false;
         }
     });
 }
 
-async function loadCriterionTeams(user) {
+async function loadCriterionTeams() {
     const teamSelect = document.getElementById('teamSelect');
-    const formTeam = document.getElementById('criterionTeam');
-    const addButton = document.getElementById('addCriterionButton');
     const { data, error } = await supabaseClient.from('teams')
         .select('id, name, season')
-        .eq('trainer_id', user.id)
         .order('name', { ascending: true })
         .order('season', { ascending: false });
     if (error) throw error;
     availableCriterionTeams = data || [];
-    for (const select of [teamSelect, formTeam]) {
-        select.replaceChildren(new Option('Selecteer een team', ''));
-        for (const team of availableCriterionTeams) {
-            select.add(new Option(`${team.name} - ${team.season}`, team.id));
-        }
-        select.disabled = !availableCriterionTeams.length;
-        if (availableCriterionTeams.length === 1) {
-            select.value = availableCriterionTeams[0].id;
-        }
-    }
-    addButton.disabled = !availableCriterionTeams.length;
+    criterionTeamRoles.clear();
+    const roles = await Promise.all(availableCriterionTeams.map(team => fetchCriterionTeamRole(team.id)));
+    availableCriterionTeams.forEach((team, i) => criterionTeamRoles.set(team.id, roles[i]));
+    fillCriterionTeamOptions();
+    if (availableCriterionTeams.length === 1) teamSelect.value = availableCriterionTeams[0].id;
+    syncCriterionTeamActions();
     if (!availableCriterionTeams.length) {
-        showMessage('Maak eerst een team aan via het dashboard.', 'warning');
+        showMessage('Je hebt nog geen toegankelijk team.', 'warning');
+    } else if (roles.some(role => role === null)) {
+        showMessage('Niet alle teamrollen konden worden vastgesteld. Beheeracties blijven voor die teams geblokkeerd.', 'warning');
     }
     teamSelect.addEventListener('change', () => {
-        formTeam.value = teamSelect.value;
         for (const id of ['searchCriterion', 'categoryFilter', 'statusFilter']) document.getElementById(id).value = '';
         void loadCriteria();
     });
 }
+
 
 let criteriaLoadVersion = 0;
 let loadedCriteria = [];
@@ -179,7 +249,7 @@ function renderCriteria(criteria) {
         if (loadedCriteria.length) {
             showCriteriaState('Geen criteria gevonden', 'Pas je zoekopdracht of filters aan.');
         } else {
-            showCriteriaState('Nog geen criteria', 'Voeg een criterium toe voor dit team.');
+            showCriteriaState('Nog geen criteria', canManageSelectedCriterionTeam() ? 'Voeg een criterium toe voor dit team.' : 'Er zijn nog geen criteria voor dit team.');
         }
         return;
     }
@@ -200,6 +270,7 @@ function renderCriteria(criteria) {
             <p class="criterion-description mb-0" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
             <div class="mt-auto pt-3 border-top">
                 <div class="criterion-order stat-label mb-3"></div>
+                <div class="criterion-actions">
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input criterion-active-switch" type="checkbox" role="switch">
                     <label class="form-check-label criterion-active-label">Actief criterium</label>
@@ -207,6 +278,7 @@ function renderCriteria(criteria) {
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-outline-light flex-fill edit-criterion-button"><i class="bi bi-pencil me-1"></i>Wijzigen</button>
                     <button type="button" class="btn btn-outline-danger flex-fill delete-criterion-button"><i class="bi bi-trash me-1"></i>Verwijderen</button>
+                </div>
                 </div>
             </div>
         </article>`;
@@ -217,14 +289,18 @@ function renderCriteria(criteria) {
         const status = column.querySelector('.criterion-status');
         status.textContent = criterion.active ? 'Actief' : 'Inactief';
         status.classList.add(criterion.active ? 'text-bg-success' : 'text-bg-secondary');
-        column.querySelector('.edit-criterion-button').addEventListener('click', () => openCriterionEditor(criterion));
-        column.querySelector('.delete-criterion-button').addEventListener('click', () => openCriterionDeletion(criterion));
-        const toggle = column.querySelector('.criterion-active-switch');
-        toggle.id = 'criterion-active-' + criterion.id;
-        toggle.checked = criterion.active;
-        toggle.disabled = statusSaving;
-        column.querySelector('.criterion-active-label').htmlFor = toggle.id;
-        toggle.addEventListener('change', () => changeCriterionStatus(criterion, toggle));
+        if (canManageSelectedCriterionTeam(criterion.team_id)) {
+            column.querySelector('.edit-criterion-button').addEventListener('click', () => openCriterionEditor(criterion));
+            column.querySelector('.delete-criterion-button').addEventListener('click', () => openCriterionDeletion(criterion));
+            const toggle = column.querySelector('.criterion-active-switch');
+            toggle.id = 'criterion-active-' + criterion.id;
+            toggle.checked = criterion.active;
+            toggle.disabled = statusSaving;
+            column.querySelector('.criterion-active-label').htmlFor = toggle.id;
+            toggle.addEventListener('change', () => changeCriterionStatus(criterion, toggle));
+        } else {
+            column.querySelector('.criterion-actions').remove();
+        }
         grid.appendChild(column);
     }
     container.appendChild(grid);
@@ -235,13 +311,14 @@ let statusSaving = false;
 async function changeCriterionStatus(criterion, toggle) {
     const next = toggle.checked;
     toggle.checked = criterion.active;
-    if (statusSaving || !criteriaReady || next === criterion.active) return;
+    if (statusSaving || !criteriaReady || !canManageSelectedCriterionTeam(criterion.team_id) || next === criterion.active) return;
     if (!next && !window.confirm(`Criterium "${criterion.name}" deactiveren? Historische scores blijven behouden.`)) return;
     statusSaving = true;
     document.querySelectorAll('.criterion-active-switch').forEach(el => el.disabled = true);
     try {
         const user = await requireAuth();
         if (!user) return;
+        await assertCriterionManagement(criterion.team_id);
         const { data, error } = await supabaseClient.from('criteria')
             .update({ active: next })
             .eq('id', criterion.id).eq('team_id', criterion.team_id)
@@ -281,7 +358,7 @@ function updateCriteriaStatistics(criteria) {
 async function loadCriteria() {
     const version = ++criteriaLoadVersion;
     criteriaReady = false;
-    syncStandardCriteriaButton();
+    syncCriterionTeamActions();
     loadedCriteria = [];
     setCriterionFiltersEnabled(false);
     const teamId = document.getElementById('teamSelect').value;
@@ -341,11 +418,12 @@ async function criterionHasScores(id) {
     const { count, error } = await supabaseClient.from('evaluation_scores')
         .select('id', { count: 'exact', head: true }).eq('criterion_id', id);
     if (error) throw error;
+    if (!Number.isInteger(count) || count < 0) throw new Error('Scoretelling ontbreekt');
     return count > 0;
 }
 
 async function openCriterionEditor(criterion) {
-    if (editSaving) return;
+    if (editSaving || !criteriaReady || !canManageSelectedCriterionTeam(criterion.team_id)) return;
     const team = availableCriterionTeams.find(t => t.id === criterion.team_id);
     if (!team) return;
     const version = ++editVersion;
@@ -382,6 +460,9 @@ async function openCriterionEditor(criterion) {
 function initializeCriterionEditor() {
     const modal = editElement('editCriterionModal');
     const form = editElement('editCriterionForm');
+    modal.addEventListener('show.bs.modal', event => {
+        if (!editingCriterion || !canManageSelectedCriterionTeam(editingCriterion.team_id)) event.preventDefault();
+    });
     modal.addEventListener('hide.bs.modal', event => {
         if (editSaving) event.preventDefault();
         else { ++editVersion; editReady = false; }
@@ -389,7 +470,7 @@ function initializeCriterionEditor() {
     modal.addEventListener('shown.bs.modal', () => editElement('editCriterionName').focus());
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (editSaving || !editReady || !editingCriterion) return;
+        if (editSaving || !editReady || !editingCriterion || !canManageSelectedCriterionTeam(editingCriterion.team_id)) return;
         editElement('editCriterionMessage').replaceChildren();
         const original = editingCriterion;
         const name = editElement('editCriterionName').value.trim();
@@ -409,6 +490,7 @@ function initializeCriterionEditor() {
         try {
             const user = await requireAuth();
             if (!user) return;
+            await assertCriterionManagement(original.team_id);
             const used = await criterionHasScores(original.id);
             const contentChanged = ['name', 'category', 'description'].some(key => payload[key] !== original[key]);
             if (used && contentChanged && !window.confirm('Dit criterium heeft historische scores. Bevestig alleen als de betekenis van eerdere beoordelingen gelijk blijft. Doorgaan?')) return;
@@ -430,6 +512,7 @@ function initializeCriterionEditor() {
         } finally {
             editSaving = false;
             fields.forEach((field, index) => field.disabled = previous[index]);
+            if (!canManageSelectedCriterionTeam(original.team_id)) editElement('saveEditedCriterionButton').disabled = true;
         }
     });
 }
@@ -446,7 +529,7 @@ function deleteCriterionMessage(message, type) {
     el.textContent = message;
 }
 function syncDeleteCriterionButton() {
-    delEl('confirmDeleteCriterionButton').disabled = !deleteReady || deleteBusy || !deletingCriterion || delEl('deleteCriterionConfirmation').value !== deletingCriterion.name;
+    delEl('confirmDeleteCriterionButton').disabled = !deleteReady || deleteBusy || !deletingCriterion || !canManageSelectedCriterionTeam(deletingCriterion.team_id) || delEl('deleteCriterionConfirmation').value !== deletingCriterion.name;
 }
 async function countCriterionScores(id) {
     const {count,error} = await supabaseClient.from('evaluation_scores').select('id',{count:'exact',head:true}).eq('criterion_id',id);
@@ -455,7 +538,7 @@ async function countCriterionScores(id) {
     return count;
 }
 async function openCriterionDeletion(criterion) {
-    if (deleteBusy || !criteriaReady) return;
+    if (deleteBusy || !criteriaReady || !canManageSelectedCriterionTeam(criterion.team_id)) return;
     const team = availableCriterionTeams.find(t => t.id === criterion.team_id);
     if (!team) return;
     const version = ++deleteVersion;
@@ -487,12 +570,15 @@ async function openCriterionDeletion(criterion) {
 }
 function initializeCriterionDeletion() {
     const modal = delEl('deleteCriterionModal');
+    modal.addEventListener('show.bs.modal', event => {
+        if (!deletingCriterion || !canManageSelectedCriterionTeam(deletingCriterion.team_id)) event.preventDefault();
+    });
     delEl('deleteCriterionConfirmation').addEventListener('input', syncDeleteCriterionButton);
     modal.addEventListener('hide.bs.modal', event => { if (deleteBusy) event.preventDefault(); });
     modal.addEventListener('hidden.bs.modal', () => { ++deleteVersion; deletingCriterion = null; deleteReady = false; syncDeleteCriterionButton(); });
     delEl('deleteCriterionForm').addEventListener('submit', async event => {
         event.preventDefault();
-        if (!deleteReady || deleteBusy || !deletingCriterion || delEl('deleteCriterionConfirmation').value !== deletingCriterion.name) return;
+        if (!deleteReady || deleteBusy || !deletingCriterion || !canManageSelectedCriterionTeam(deletingCriterion.team_id) || delEl('deleteCriterionConfirmation').value !== deletingCriterion.name) return;
         const criterion = {...deletingCriterion};
         deleteBusy = true;
         syncDeleteCriterionButton();
@@ -501,6 +587,7 @@ function initializeCriterionDeletion() {
         try {
             const user = await requireAuth();
             if (!user) return;
+            await assertCriterionManagement(criterion.team_id);
             const count = await countCriterionScores(criterion.id);
             delEl('deleteCriterionCount').textContent = count;
             if (count !== 0) {
@@ -538,13 +625,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         initializeCriterionDeletion();
         initializeCriterionFilters();
         initializeStandardCriteria();
-        await loadCriterionTeams(user);
+        await loadCriterionTeams();
         const params = new URLSearchParams(location.search);
         const requestedTeam = params.get('team');
         const validTeam = availableCriterionTeams.some(team => team.id === requestedTeam);
         if (validTeam) {
             document.getElementById('teamSelect').value = requestedTeam;
-            document.getElementById('criterionTeam').value = requestedTeam;
+            document.getElementById('criterionTeam').value = canManageCriterionTeam(requestedTeam) ? requestedTeam : '';
             const back = document.getElementById('backLink');
             back.href = 'team.html?id=' + encodeURIComponent(requestedTeam);
             back.textContent = '← Terug naar team';
@@ -555,12 +642,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         await loadCriteria();
         if (validTeam && params.get('add') === '1') {
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('addCriterionModal')).show();
+            params.delete('add');
+            history.replaceState(null, '', location.pathname + '?' + params.toString());
+            if (canManageCriterionTeam(requestedTeam)) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('addCriterionModal')).show();
+            } else {
+                showMessage('Je hebt geen beheerrechten om criteria toe te voegen aan dit team.', 'warning');
+            }
         }
         console.info('Criteriabeheer: initialisatie voltooid.');
     } catch (error) {
         availableCriterionTeams = [];
+        criterionTeamRoles.clear();
         addButton.disabled = true;
+        addButton.hidden = true;
+        syncStandardCriteriaButton();
         document.getElementById('teamSelect').disabled = true;
         document.getElementById('criterionTeam').disabled = true;
         console.error('Criteriabeheer: initialisatie mislukt.', error);
@@ -579,14 +675,16 @@ const STANDARD_CRITERIA = [
 let standardCriteriaSaving = false;
 function syncStandardCriteriaButton() {
     const button = document.getElementById('addStandardCriteriaButton');
-    if (button) button.disabled = standardCriteriaSaving || !criteriaReady ||
-        !availableCriterionTeams.some(t => t.id === document.getElementById('teamSelect').value);
+    if (!button) return;
+    const allowed = canManageSelectedCriterionTeam();
+    button.hidden = !allowed;
+    button.disabled = !allowed || standardCriteriaSaving || !criteriaReady;
 }
 function initializeStandardCriteria() {
     document.getElementById('addStandardCriteriaButton').addEventListener('click', async () => {
         const teamId = document.getElementById('teamSelect').value;
         const team = availableCriterionTeams.find(t => t.id === teamId);
-        if (!team || !criteriaReady || standardCriteriaSaving) return;
+        if (!team || !criteriaReady || standardCriteriaSaving || !canManageSelectedCriterionTeam(teamId)) return;
         const normalize = name => name.trim().toLowerCase();
         const existing = new Set(loadedCriteria.map(c => normalize(c.name)));
         const missing = STANDARD_CRITERIA.map(([category, name], i) => ({
@@ -600,6 +698,8 @@ function initializeStandardCriteria() {
         standardCriteriaSaving = true;
         syncStandardCriteriaButton();
         try {
+            if (!await requireAuth()) return;
+            await assertCriterionManagement(teamId);
             const { error } = await supabaseClient.from('criteria').insert(missing);
             if (error) throw error;
             showMessage(`${missing.length} standaardcriteria toegevoegd aan ${team.name}.`, 'success');
