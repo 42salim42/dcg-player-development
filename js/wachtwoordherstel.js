@@ -4,21 +4,13 @@
     const recoveryURL = 'https://42salim42.github.io/dcg-player-development/wachtwoord-herstellen.html';
     const isRestorePage = location.pathname.endsWith('/wachtwoord-herstellen.html');
     const el = id => document.getElementById(id);
-    let tokenHash = null, safeURL = true, client = null, verifiedId = null, busy = false;
+    let safeURL = true, client = null, verifiedId = null, busy = false;
 
-    // Een token uit een URL-fragment gaat niet mee in HTTP-verzoeken.
-    // Verwijder het direct uit de adresbalk en bewaar het uitsluitend tijdelijk in geheugen.
+    // Oude herstelkoppelingen worden niet gebruikt. Geen tokens of e-mailadressen in de URL.
     if (isRestorePage) {
         try {
-            const fragment = new URLSearchParams(location.hash.slice(1));
-            const candidate = fragment.get('token_hash');
-            if (candidate && candidate.length <= 512 && /^[A-Za-z0-9_-]+$/.test(candidate)
-                && fragment.getAll('token_hash').length === 1) tokenHash = candidate;
             if (location.hash || location.search) history.replaceState(null, '', location.pathname);
-        } catch {
-            tokenHash = null;
-            safeURL = false;
-        }
+        } catch { safeURL = false; }
     }
 
     function msg(id,text,type='info') {
@@ -65,9 +57,9 @@
             } catch {
                 // Evenmin accountinformatie lekken bij een onzekere uitkomst.
             } finally {
-                msg('recoveryRequestMessage','Als het e-mailadres geregistreerd is en de mail kan worden bezorgd, ontvang je een herstelmail. Controleer ook je spammap. Ontvang je niets, probeer later opnieuw of neem contact op met de beheerder.','info');
+                msg('recoveryRequestMessage','Als het e-mailadres geregistreerd is en de mail kan worden bezorgd, ontvang je een herstelcode. Controleer ook je spammap. Klik daarna op Ik heb een herstelcode. Ontvang je niets, probeer later opnieuw of neem contact op met de beheerder.','info');
                 el('recoveryEmail').value='';
-                el('sendRecovery').textContent='Herstelmail versturen';
+                el('sendRecovery').textContent='Herstelcode aanvragen';
                 busy=false;
                 requestControls(false);
             }
@@ -107,38 +99,51 @@
 
     function initRestore() {
         restoreControls();
-        if(!safeURL||!tokenHash) {
-            msg('restoreMessage','Geen geldige herstelkoppeling. Vraag een nieuwe herstelmail aan.','warning');
+        if(!safeURL) {
+            msg('restoreMessage','Open de herstelpagina opnieuw via de inlogpagina.','warning');
             return;
         }
-        msg('restoreMessage','Klik hieronder om de eenmalige herstelkoppeling te controleren.');
-        el('verifyRecovery').hidden=false;
-        el('verifyRecovery').disabled=false;
-        el('verifyRecovery').addEventListener('click',async ()=>{
-            if(busy||!tokenHash) return;
+        msg('restoreMessage','Vul het e-mailadres van je account en de code uit de herstelmail in.');
+        const form=el('verifyRecoveryForm');
+        const fields=el('verifyRecoveryFields');
+        const button=el('verifyRecovery');
+        fields.disabled=false;
+        button.disabled=false;
+        form.addEventListener('submit',async event=>{
+            event.preventDefault();
+            if(busy||verifiedId||form.hidden) return;
+            const email=el('verifyEmail').value.trim();
+            let token=el('verifyCode').value.trim();
+            if(!email||!el('verifyEmail').checkValidity()||!/^\d{6,10}$/.test(token)) {
+                msg('restoreMessage','Vul een geldig e-mailadres en de volledige herstelcode in.','warning');
+                return;
+            }
             busy=true;
-            el('verifyRecovery').disabled=true;
-            let token=tokenHash;
-            tokenHash=null;
-            msg('restoreMessage','Koppeling wordt gecontroleerd…');
+            fields.disabled=true;
+            button.disabled=true;
+            el('verifyCode').value='';
+            msg('restoreMessage','Herstelcode wordt gecontroleerd…');
             try {
-                const {data,error}=await client.auth.verifyOtp({token_hash:token,type:'recovery'});
+                const {data,error}=await client.auth.verifyOtp({email,token,type:'recovery'});
                 if(error||!data?.session||!data?.user?.id||!data.user.email
                     ||data.session.user?.id!==data.user.id) throw new Error('Herstel niet bevestigd.');
-                // Alleen de gebruiker uit deze expliciete herstelverificatie wordt geaccepteerd.
                 const {data:checked,error:userError}=await client.auth.getUser();
-                if(userError||checked?.user?.id!==data.user.id||!checked.user.email) throw new Error('Sessie niet bevestigd.');
+                if(userError||checked?.user?.id!==data.user.id||!checked.user.email
+                    ||checked.user.email.toLowerCase()!==email.toLowerCase()) throw new Error('Sessie niet bevestigd.');
                 verifiedId=data.user.id;
                 el('restoreEmail').textContent=checked.user.email;
+                el('verifyEmail').value='';
+                form.hidden=true;
                 el('restorePanel').hidden=false;
-                msg('restoreMessage','De herstelkoppeling is geldig. Stel je nieuwe wachtwoord in.','success');
+                msg('restoreMessage','De herstelcode is geldig. Stel je nieuwe wachtwoord in.','success');
             } catch {
                 await endSession(false);
-                msg('restoreMessage','Deze herstelkoppeling is ongeldig, verlopen of al gebruikt. Vraag een nieuwe mail aan.','danger');
+                msg('restoreMessage','Deze herstelcode is ongeldig, verlopen of al gebruikt. Controleer je gegevens of vraag een nieuwe mail aan.','danger');
             } finally {
                 token='';
-                el('verifyRecovery').hidden=true;
                 busy=false;
+                fields.disabled=Boolean(verifiedId);
+                button.disabled=Boolean(verifiedId);
                 restoreControls();
             }
         });
@@ -221,7 +226,6 @@
             if(restore) initRestore();
             else if(el('recoveryRequestForm')) initRequest();
         } catch {
-            tokenHash=null;
             msg(restore?'restoreMessage':'recoveryRequestMessage','Verbinding met Supabase is niet gelukt. Vernieuw de pagina of neem contact op met de beheerder.','danger');
         }
     });
