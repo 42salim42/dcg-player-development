@@ -111,6 +111,12 @@
             margin-bottom: 12px;
         }
 
+        #editPlayerButton[hidden],
+        #deletePlayerButton[hidden],
+        #playerContent[hidden] {
+            display: none !important;
+        }
+
         .action-card:disabled {
             opacity: 0.6;
             cursor: not-allowed;
@@ -246,6 +252,8 @@
                             -
                         </div>
 
+                        <span id="profileTrainerRole" class="badge mt-2"></span>
+
                     </div>
 
                     <div id="profileShirtNumber"
@@ -348,7 +356,7 @@
                         class="btn btn-dcg w-100 mt-4"
                         data-bs-toggle="modal"
                         data-bs-target="#editPlayerModal"
-                        disabled>
+                        hidden disabled>
 
                     <i class="bi bi-pencil-square me-2"></i>
                     Gegevens wijzigen
@@ -357,7 +365,7 @@
 
                 <button id="deletePlayerButton" type="button"
                         class="btn btn-outline-danger w-100 mt-2"
-                        data-bs-toggle="modal" data-bs-target="#deletePlayerModal" disabled>
+                        data-bs-toggle="modal" data-bs-target="#deletePlayerModal" hidden disabled>
                     <i class="bi bi-trash me-2"></i>Speelster verwijderen
                 </button>
 
