@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="nl" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Nieuw wachtwoord | DCG Player Development</title>
+    <!-- Lees en verwijder de eenmalige herstelcode vóór het laden van de Supabase-client. -->
+    <script src="js/wachtwoordherstel.js"></script>
+    <link rel="icon" href="assets/logo.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body { background:#111117;color:#fff;font-family:Arial,sans-serif; }
+        .recovery-card { background:#1e1e28;border:1px solid #30303c;border-radius:16px;padding:24px; }
+        .recovery-muted { color:#b3b3c2; }
+        .recovery-link { color:#f472b6; }
+        .recovery-card .btn-dcg { background:#be185d;border-color:#be185d;color:white; }
+        .recovery-card .btn-dcg:hover:not(:disabled) { background:#9d174d; }
+        [hidden] { display:none !important; }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <div class="row justify-content-center align-items-center min-vh-100 py-4">
+            <div class="col-12 col-sm-9 col-md-7 col-lg-5">
+                <section class="recovery-card">
+                    <div class="text-center mb-4">
+                        <img src="assets/logo.png" alt="DCG Logo" width="100" class="mb-3">
+                        <h1 class="h3 fw-bold">Nieuw wachtwoord instellen</h1>
+                    </div>
+                    <div id="restoreMessage" class="alert alert-info" role="status" aria-live="polite">
+                        Herstelkoppeling wordt gecontroleerd…
+                    </div>
+                    <button id="verifyRecovery" type="button" class="btn btn-dcg w-100" hidden disabled>
+                        Herstelkoppeling openen
+                    </button>
+                    <section id="restorePanel" hidden aria-labelledby="restoreTitle">
+                        <h2 id="restoreTitle" class="h5">Wachtwoord voor</h2>
+                        <p id="restoreEmail" class="recovery-muted text-break"></p>
+                        <form id="restoreForm" method="post">
+                            <fieldset id="restoreFields" disabled>
+                                <div class="mb-3">
+                                    <label for="restorePassword" class="form-label">Nieuw wachtwoord</label>
+                                    <input id="restorePassword" type="password" class="form-control" autocomplete="new-password" minlength="12" required aria-describedby="restoreHelp">
+                                    <div id="restoreHelp" class="form-text recovery-muted">Gebruik minstens 12 tekens en een uniek wachtwoord.</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="restoreRepeat" class="form-label">Bevestig nieuw wachtwoord</label>
+                                    <input id="restoreRepeat" type="password" class="form-control" autocomplete="new-password" required>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input id="restoreShow" type="checkbox" class="form-check-input">
+                                    <label for="restoreShow" class="form-check-label">Wachtwoorden tonen</label>
+                                </div>
+                                <button type="submit" id="restoreSubmit" class="btn btn-dcg w-100" disabled>Wachtwoord opslaan</button>
+                            </fieldset>
+                        </form>
+                    </section>
+                    <a href="wachtwoord-vergeten.html" class="recovery-link d-block text-center mt-4" id="requestAgain">Nieuwe herstelmail aanvragen</a>
+                    <a href="login.html" class="recovery-link d-block text-center mt-3">← Terug naar inloggen</a>
+                    <noscript><p class="alert alert-warning">Schakel JavaScript in om je wachtwoord te herstellen.</p></noscript>
+                </section>
+            </div>
+        </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase.js"></script>
+</body>
+</html>
