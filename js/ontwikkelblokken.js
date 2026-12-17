@@ -2,37 +2,111 @@
 
 let availableBlockTeams = [];
 
+const blockTeamRoles = new Map();
+const blockRoleLabels = Object.freeze({
+    owner: 'Teameigenaar',
+    head_coach: 'Hoofdtrainer',
+    assistant_coach: 'Assistent-trainer'
+});
+
+async function fetchBlockTeamRole(teamId) {
+    try {
+        const {data, error} = await supabaseClient.rpc('get_my_team_role', {p_team_id: teamId});
+        if (error) throw error;
+        return typeof data === 'string' &&
+            Object.prototype.hasOwnProperty.call(blockRoleLabels, data) ? data : null;
+    } catch (error) {
+        console.error('Teamrol ophalen mislukt:', error?.code || 'onbekend');
+        return null;
+    }
+}
+
+function canManageBlockTeam(teamId) {
+    const role = blockTeamRoles.get(teamId);
+    return role === 'owner' || role === 'head_coach';
+}
+
+function canManageSelectedBlockTeam(teamId = document.getElementById('teamSelect').value) {
+    return teamId === document.getElementById('teamSelect').value && canManageBlockTeam(teamId);
+}
+
+function fillBlockTeamOptions() {
+    const teamSelect = document.getElementById('teamSelect');
+    const formTeam = document.getElementById('blockTeam');
+    const selected = teamSelect.value;
+    teamSelect.replaceChildren(new Option('Selecteer een team', ''));
+    formTeam.replaceChildren(new Option('Selecteer een team', ''));
+    for (const team of availableBlockTeams) {
+        const role = blockRoleLabels[blockTeamRoles.get(team.id)] || 'Rol niet beschikbaar';
+        const label = `${team.name} - ${team.season || '-'} · ${role}`;
+        teamSelect.add(new Option(label, team.id));
+        if (canManageBlockTeam(team.id)) formTeam.add(new Option(label, team.id));
+    }
+    teamSelect.value = availableBlockTeams.some(t => t.id === selected) ? selected : '';
+    teamSelect.disabled = availableBlockTeams.length === 0;
+    formTeam.disabled = !availableBlockTeams.some(t => canManageBlockTeam(t.id));
+}
+
+function syncBlockTeamActions() {
+    const selected = document.getElementById('teamSelect').value;
+    const canManage = canManageBlockTeam(selected);
+    const addButton = document.getElementById('addBlockButton');
+    addButton.hidden = !canManage;
+    addButton.disabled = !canManage;
+    document.getElementById('blockTeam').value = canManage ? selected : '';
+    document.getElementById('blocksPageDescription').textContent =
+        canManage ? 'Beheer de ontwikkelperiodes van jouw team.' : 'Bekijk de ontwikkelperiodes van jouw team.';
+    
+}
+
+// Hercontrole vlak voor iedere mutatie; Supabase-RLS blijft leidend.
+async function assertBlockManagement(teamId) {
+    const role = await fetchBlockTeamRole(teamId);
+    const previous = blockTeamRoles.get(teamId);
+    blockTeamRoles.set(teamId, role);
+    if (previous !== role) {
+        fillBlockTeamOptions();
+        syncBlockTeamActions();
+        applyBlockFilters();
+    }
+    if (!canManageBlockTeam(teamId)) {
+        throw Object.assign(new Error('Geen beheerrechten voor dit team.'), {code: '42501'});
+    }
+}
+
+
 function blockElement(id) {
     return document.getElementById(id);
 }
 
 function updateBlockTeamSelection() {
-    const selected = blockElement('teamSelect').value;
-    blockElement('addBlockButton').disabled = !availableBlockTeams.some(team => team.id === selected);
-    blockElement('blockTeam').value = selected;
+    syncBlockTeamActions();
 }
 
-async function loadBlockTeams(user) {
+async function loadBlockTeams() {
     const { data, error } = await supabaseClient.from('teams')
-        .select('id,name,season').eq('trainer_id', user.id).order('name');
+        .select('id,name,season').order('name');
     if (error) throw error;
     availableBlockTeams = data || [];
-    for (const id of ['teamSelect', 'blockTeam']) {
-        const select = blockElement(id);
-        select.replaceChildren(new Option('Selecteer een team', ''));
-        for (const team of availableBlockTeams) {
-            select.add(new Option(`${team.name} – ${team.season}`, team.id));
-        }
-        select.disabled = availableBlockTeams.length === 0;
-    }
+    blockTeamRoles.clear();
+    const roles = await Promise.all(availableBlockTeams.map(team => fetchBlockTeamRole(team.id)));
+    availableBlockTeams.forEach((team, i) => blockTeamRoles.set(team.id, roles[i]));
+    fillBlockTeamOptions();
     const requested = new URLSearchParams(location.search).get('team');
     if (availableBlockTeams.some(team => team.id === requested)) {
         blockElement('teamSelect').value = requested;
+    } else if (requested) {
+        blockElement('teamSelect').value = '';
+        showMessage('Het gevraagde team is niet beschikbaar.', 'warning');
     } else if (availableBlockTeams.length === 1) {
         blockElement('teamSelect').value = availableBlockTeams[0].id;
     }
     updateBlockTeamSelection();
-    if (!availableBlockTeams.length) showMessage('Maak eerst een team aan via het dashboard.', 'info');
+    if (!availableBlockTeams.length) {
+        showMessage('Je hebt nog geen toegankelijk team.', 'info');
+    } else if (roles.some(role => role === null)) {
+        showMessage('Niet alle teamrollen konden worden vastgesteld. Beheeracties blijven voor die teams geblokkeerd.', 'warning');
+    }
 }
 
 function updateBlockDuration() {
@@ -58,7 +132,12 @@ function updateBlockDuration() {
 
 function initializeBlockForm() {
     blockElement('teamSelect').addEventListener('change', () => { updateBlockTeamSelection(); loadBlocks(); });
-    blockElement('addBlockModal').addEventListener('show.bs.modal', () => {
+    blockElement('addBlockModal').addEventListener('show.bs.modal', event => {
+        if (!canManageSelectedBlockTeam()) {
+            event.preventDefault();
+            showMessage('Je hebt geen beheerrechten voor het geselecteerde team.', 'warning');
+            return;
+        }
         blockElement('addBlockForm').reset();
         blockElement('addBlockMessage').replaceChildren();
         blockElement('blockTeam').value = blockElement('teamSelect').value;
@@ -99,8 +178,8 @@ function initializeBlockSave() {
         const name = blockElement('blockName').value.trim();
         const start = blockElement('blockStartDate').value;
         const end = blockElement('blockEndDate').value;
-        if (!availableBlockTeams.some(team => team.id === teamId)) {
-            errorMessage('Selecteer een geldig eigen team.'); return;
+        if (!canManageSelectedBlockTeam() || !canManageBlockTeam(teamId)) {
+            errorMessage('Selecteer een team waarvoor je beheerrechten hebt.'); return;
         }
         if (!name || name.length > 100) {
             errorMessage('Vul een naam van 1 tot 100 tekens in.'); return;
@@ -116,6 +195,8 @@ function initializeBlockSave() {
         button.textContent = 'Opslaan...';
         let saved = false;
         try {
+            if (!await requireAuth()) return;
+            await assertBlockManagement(teamId);
             const { error } = await supabaseClient.from('development_blocks').insert({
                 team_id: teamId, name, start_date: start, end_date: end, active
             });
@@ -130,6 +211,7 @@ function initializeBlockSave() {
         } finally {
             saving = false;
             controls.forEach((control, index) => control.disabled = previous[index]);
+            if (!canManageSelectedBlockTeam()) button.disabled = true;
             button.textContent = 'Opslaan';
         }
         if (saved) {
@@ -150,7 +232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         initializeBlockFilters();
         initializeBlockEdit();
         initializeBlockDelete();
-        await loadBlockTeams(user);
+        await loadBlockTeams();
         await loadBlocks();
         const params = new URLSearchParams(location.search);
         const requested = params.get('team');
@@ -161,10 +243,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (params.get('add') === '1') {
                 params.delete('add');
                 history.replaceState(null, '', location.pathname + '?' + params.toString());
-                bootstrap.Modal.getOrCreateInstance(blockElement('addBlockModal')).show();
+                if (canManageBlockTeam(requested)) {
+                    bootstrap.Modal.getOrCreateInstance(blockElement('addBlockModal')).show();
+                } else {
+                    showMessage('Je hebt geen beheerrechten om ontwikkelblokken toe te voegen aan dit team.', 'warning');
+                }
             }
         }
     } catch (error) {
+        availableBlockTeams = [];
+        blockTeamRoles.clear();
+        fillBlockTeamOptions();
+        syncBlockTeamActions();
         console.error('Ontwikkelblokken initialiseren:', error);
         showMessage('De teams konden niet worden geladen. Probeer de pagina opnieuw te laden.', 'danger');
     }
@@ -200,24 +290,28 @@ function renderBlockOverview(blocks) {
             blockNode('p', 'mb-2', `${blockDateLabel(block.start_date)} t/m ${blockDateLabel(block.end_date)}`),
             blockNode('p', 'text-secondary mb-2', `Duur: ${days} ${days === 1 ? 'dag' : 'dagen'}`),
             blockNode('p', 'text-secondary mb-3', `${block.evaluations?.[0]?.count ?? 0} gekoppelde evaluaties`));
-        const actions = blockNode('div', 'd-flex flex-wrap gap-2 border-top pt-3');
-        for (const label of ['Wijzigen', block.active ? 'Deactiveren' : 'Activeren', 'Verwijderen']) {
-            const button = blockNode('button', 'btn btn-sm btn-outline-secondary', label);
-            button.type = 'button'; button.disabled = pendingBlockToggles.has(block.id);
-            if (label === 'Wijzigen') { button.className = 'btn btn-sm btn-outline-light'; button.addEventListener('click', () => openBlockEdit(block)); }
-            if (label === 'Activeren' || label === 'Deactiveren') {
-                button.addEventListener('click', () => toggleBlockActive(block));
+        if (canManageSelectedBlockTeam(block.team_id)) {
+            const actions = blockNode('div', 'd-flex flex-wrap gap-2 border-top pt-3');
+            for (const label of ['Wijzigen', block.active ? 'Deactiveren' : 'Activeren', 'Verwijderen']) {
+                const button = blockNode('button', 'btn btn-sm btn-outline-secondary', label);
+                button.type = 'button'; button.disabled = pendingBlockToggles.has(block.id);
+                if (label === 'Wijzigen') { button.className = 'btn btn-sm btn-outline-light'; button.addEventListener('click', () => openBlockEdit(block)); }
+                if (label === 'Activeren' || label === 'Deactiveren') {
+                    button.addEventListener('click', () => toggleBlockActive(block));
+                }
+                if (label === 'Verwijderen') { button.className = 'btn btn-sm btn-outline-danger'; button.addEventListener('click', () => openBlockDelete(block)); }
+                actions.append(button);
             }
-            if (label === 'Verwijderen') { button.className = 'btn btn-sm btn-outline-danger'; button.addEventListener('click', () => openBlockDelete(block)); }
-            actions.append(button);
+            card.append(actions);
         }
-        card.append(actions); col.append(card); grid.append(col);
+        col.append(card); grid.append(col);
     }
     container.append(grid);
 }
 async function loadBlocks() {
     const version = ++blockLoadVersion;
     allTeamBlocks = [];
+    syncBlockTeamActions();
     setBlockFiltersEnabled(false);
     const teamId = blockElement('teamSelect').value;
     const container = blockElement('blocksContainer');
@@ -297,6 +391,7 @@ function updateEditBlockDuration() {
     duration.textContent = invalid ? end.validationMessage : !start.value || !end.value ? 'Selecteer beide datums.' : `Duur ontwikkelblok: ${Math.round((end.valueAsNumber-start.valueAsNumber)/86400000)+1} dag(en)`;
 }
 function openBlockEdit(block) {
+    if (!canManageSelectedBlockTeam(block.team_id)) return;
     editingBlock = block;
     const team = availableBlockTeams.find(t => t.id === block.team_id);
     if (!team) return;
@@ -323,10 +418,14 @@ function initializeBlockEdit() {
         blockElement(id).addEventListener('input',updateEditBlockDuration);
         blockElement(id).addEventListener('change',updateEditBlockDuration);
     }
+    modal.addEventListener('show.bs.modal', e => {
+        if (!editingBlock || !canManageSelectedBlockTeam(editingBlock.team_id)) e.preventDefault();
+    });
     modal.addEventListener('hide.bs.modal', e => { if (saving) e.preventDefault(); });
+    modal.addEventListener('hidden.bs.modal', () => { editingBlock = null; button.disabled = true; });
     form.addEventListener('submit', async e => {
         e.preventDefault();
-        if (saving || !editingBlock) return;
+        if (saving || !editingBlock || !canManageSelectedBlockTeam(editingBlock.team_id)) return;
         blockElement('editBlockMessage').replaceChildren();
         updateEditBlockDuration();
         const name = blockElement('editBlockName').value.trim();
@@ -343,6 +442,8 @@ function initializeBlockEdit() {
         button.textContent = 'Opslaan...';
         let saved = false;
         try {
+            if (!await requireAuth()) return;
+            await assertBlockManagement(block.team_id);
             const {data,error} = await supabaseClient.from('development_blocks').update({name,start_date,end_date,active}).eq('id',block.id).eq('team_id',block.team_id).select('id').single();
             if (error) throw error;
             if (!data) throw new Error('Geen record gewijzigd');
@@ -353,6 +454,7 @@ function initializeBlockEdit() {
         } finally {
             saving = false;
             controls.forEach((c,i) => c.disabled = previous[i]);
+            if (!canManageSelectedBlockTeam(block.team_id)) button.disabled = true;
             button.textContent = 'Opslaan';
         }
         if (saved) {
@@ -367,12 +469,14 @@ function initializeBlockEdit() {
 const pendingBlockToggles = new Set();
 async function toggleBlockActive(block) {
     if (pendingBlockToggles.has(block.id)) return;
-    if (!availableBlockTeams.some(t => t.id === block.team_id)) return;
+    if (!canManageSelectedBlockTeam(block.team_id)) return;
     const active = !block.active;
     if (!active && !window.confirm(`Wil je "${block.name}" deactiveren? Gekoppelde evaluaties blijven behouden.`)) return;
     pendingBlockToggles.add(block.id);
     applyBlockFilters();
     try {
+        if (!await requireAuth()) return;
+        await assertBlockManagement(block.team_id);
         const {data,error} = await supabaseClient.from('development_blocks')
             .update({active}).eq('id',block.id).eq('team_id',block.team_id)
             .eq('active',block.active).select('id').single();
@@ -394,15 +498,16 @@ let blockDeleteAllowed = false;
 async function countBlockEvaluations(block) {
     const {count,error} = await supabaseClient.from('evaluations').select('id',{count:'exact',head:true}).eq('block_id',block.id);
     if (error) throw error;
-    if (!Number.isInteger(count)) throw new Error('Aantal onbekend');
+    if (!Number.isInteger(count) || count < 0) throw new Error('Aantal onbekend');
     return count;
 }
 function refreshBlockDeleteButton() {
-    blockElement('confirmDeleteBlockButton').disabled = blockDeleteBusy || !blockDeleteAllowed || !deletingBlock || blockElement('deleteBlockConfirmation').value !== deletingBlock.name;
-    blockElement('deleteBlockConfirmation').disabled = blockDeleteBusy || !blockDeleteAllowed;
+    const permitted = Boolean(deletingBlock) && canManageSelectedBlockTeam(deletingBlock.team_id);
+    blockElement('confirmDeleteBlockButton').disabled = blockDeleteBusy || !blockDeleteAllowed || !permitted || blockElement('deleteBlockConfirmation').value !== deletingBlock?.name;
+    blockElement('deleteBlockConfirmation').disabled = blockDeleteBusy || !blockDeleteAllowed || !permitted;
 }
 async function openBlockDelete(block) {
-    if (blockDeleteBusy || !availableBlockTeams.some(t=>t.id===block.team_id)) return;
+    if (blockDeleteBusy || !canManageSelectedBlockTeam(block.team_id)) return;
     deletingBlock = block;
     blockDeleteBusy = true;
     blockDeleteAllowed = false;
@@ -428,22 +533,30 @@ function initializeBlockDelete() {
     const modal = blockElement('deleteBlockModal');
     const button = blockElement('confirmDeleteBlockButton');
     blockElement('deleteBlockConfirmation').addEventListener('input',refreshBlockDeleteButton);
+    modal.addEventListener('show.bs.modal', e => {
+        if (!deletingBlock || !canManageSelectedBlockTeam(deletingBlock.team_id)) e.preventDefault();
+    });
     modal.addEventListener('hide.bs.modal',e=>{if(blockDeleteBusy)e.preventDefault();});
+    modal.addEventListener('hidden.bs.modal', () => {
+        deletingBlock = null; blockDeleteAllowed = false; refreshBlockDeleteButton();
+    });
     blockElement('deleteBlockForm').addEventListener('submit',async e=>{
         e.preventDefault();
-        if(blockDeleteBusy || !blockDeleteAllowed || !deletingBlock || blockElement('deleteBlockConfirmation').value !== deletingBlock.name) return;
+        if(blockDeleteBusy || !blockDeleteAllowed || !deletingBlock || !canManageSelectedBlockTeam(deletingBlock.team_id) || blockElement('deleteBlockConfirmation').value !== deletingBlock.name) return;
         const block = deletingBlock;
         blockDeleteBusy = true;
         refreshBlockDeleteButton();
         button.textContent = 'Verwijderen...';
         let deleted = false;
         try {
+            if (!await requireAuth()) return;
+            await assertBlockManagement(block.team_id);
             const count = await countBlockEvaluations(block);
             blockElement('deleteBlockCount').textContent = count;
             if(count !== 0) { blockDeleteAllowed = false; throw new Error('Gekoppelde evaluaties'); }
             const {data,error} = await supabaseClient.from('development_blocks').delete().eq('id',block.id).eq('team_id',block.team_id).eq('name',block.name).select('id').single();
             if(error) throw error;
-            if(!data) throw new Error('Geen record verwijderd');
+            if(data?.id !== block.id) throw new Error('Geen record verwijderd');
             deleted = true;
         } catch(error) {
             console.error('Ontwikkelblok verwijderen:',error);
