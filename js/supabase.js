@@ -1,11 +1,5 @@
-// DCG Player Development
-// Supabase configuratie
+// DCG Player Development - Frankfurt (EU)
+const SUPABASE_URL = 'https://zjbpdmnjuwfxksdvtisx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_X4sTzTiyAJWg0aGvKhYM8w_0urdbfbA';
 
-const SUPABASE_URL = 'https://dajjpwmjhvfcbzbgnpuk.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_3hZ-9xrtQEcaIk8I88bxQg_kyO3pxl7';
-
-// Supabase client initialiseren
-const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-);
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
