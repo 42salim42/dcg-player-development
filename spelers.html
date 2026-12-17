@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
-        #addPlayerButton[hidden] { display: none !important; }
+        #addPlayerButton[hidden], #importPlayersButton[hidden] { display: none !important; }
     </style>
 </head>
 
@@ -51,6 +51,11 @@
                 </p>
             </div>
 
+            <div class="d-flex flex-wrap gap-2">
+            <button id="importPlayersButton" type="button" class="btn btn-outline-secondary"
+                    data-bs-toggle="modal" data-bs-target="#importPlayersModal" hidden disabled>
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Speelsters importeren
+            </button>
             <button id="addPlayerButton"
         type="button"
         class="btn btn-dcg"
@@ -63,6 +68,7 @@
     Speelster toevoegen
 
 </button>
+            </div>
 
         </div>
 
@@ -534,6 +540,55 @@
 
 <!-- Einde modal nieuwe speelster -->
 
+<!-- Bulkimport speelsters -->
+<div class="modal fade" id="importPlayersModal" tabindex="-1" aria-labelledby="importPlayersTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="importPlayersTitle">Speelsters importeren</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+      </div>
+      <div class="modal-body">
+        <p>Voeg maximaal 100 speelsters in één keer toe. Controleer het overzicht voordat je importeert.</p>
+        <div class="mb-3">
+          <a class="btn btn-outline-secondary" href="assets/spelers_import_sjabloon.xlsx" download>
+            <i class="bi bi-download me-1"></i> Excel-sjabloon downloaden
+          </a>
+          <div class="form-text">Vul het tabblad Speelsters in, laat de kolomkoppen staan en sla dat tabblad op als CSV UTF-8.</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="importTeam" class="form-label">Team</label>
+            <select id="importTeam" class="form-select" disabled></select>
+          </div>
+          <div class="col-md-6">
+            <label for="importFile" class="form-label">CSV-bestand</label>
+            <input id="importFile" type="file" accept=".csv,text/csv" class="form-control" disabled>
+          </div>
+        </div>
+        <div class="form-text mt-2">Alleen voornaam is verplicht. De overige gegevens mogen leeg blijven.</div>
+        <div id="importMessage" role="status" aria-live="polite" class="mt-3"></div>
+        <div id="importPreview" hidden>
+          <div class="table-responsive mt-3">
+            <table class="table table-sm align-middle">
+              <thead><tr><th>Rij</th><th>Voornaam</th><th>Achternaam</th><th>Geboortedatum</th><th>Positie</th><th>Rugnr.</th><th>Voet</th><th>Rol</th><th>Controle</th></tr></thead>
+              <tbody id="importRows"></tbody>
+            </table>
+          </div>
+          <div class="form-check">
+            <input id="importConfirm" type="checkbox" class="form-check-input" disabled>
+            <label class="form-check-label" for="importConfirm">Ik heb het team en alle speelsters gecontroleerd.</label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuleren</button>
+        <button type="button" id="importSubmit" class="btn btn-dcg" disabled>Importeren</button>
+      </div>
+    </div>
+  </div>
+</div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -542,6 +597,7 @@
     <script src="js/app.js"></script>
     <script src="js/protect.js"></script>
     <script src="js/players.js"></script>
+    <script src="js/spelersimport.js"></script>
 
 </body>
 </html>
