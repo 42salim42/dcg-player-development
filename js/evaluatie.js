@@ -1,6 +1,33 @@
 'use strict';
 const ev = id => document.getElementById(id);
 let evaluationTeams = [], evaluationCriteria = [], evaluationDraft = new Map(), evaluationLoadVersion = 0;
+const evaluationRoles = {owner:'Teameigenaar',head_coach:'Hoofdtrainer',assistant_coach:'Assistent-trainer'};
+const evaluationTeamRoles = new Map();
+const canCreateEvaluation = role => Object.prototype.hasOwnProperty.call(evaluationRoles,role);
+async function getEvaluationRole(teamId){
+    const {data,error}=await supabaseClient.rpc('get_my_team_role',{p_team_id:teamId});
+    if(error)throw error;
+    return canCreateEvaluation(data)?data:null;
+}
+async function loadEvaluationTeams(){
+    const all=[];
+    for(let start=0;;start+=500){
+        const {data,error}=await supabaseClient.from('teams').select('id,name,season').order('id').range(start,start+499);
+        if(error)throw error;
+        all.push(...data);
+        if(data.length<500)break;
+    }
+    const available=[];
+    let failed=false;
+    for(const team of all){
+        try {
+            const role=await getEvaluationRole(team.id);
+            if(role){evaluationTeamRoles.set(team.id,role);available.push(team);}
+        }catch(error){failed=true;console.warn('Teamrol niet beschikbaar',error?.code);}
+    }
+    if(failed)showMessage('Niet alle teamrechten konden worden gecontroleerd. Vernieuw indien een team ontbreekt.','warning');
+    return available.sort((a,b)=>a.name.localeCompare(b.name,'nl')||String(a.season||'').localeCompare(String(b.season||''),'nl'));
+}
 const evaluationLabels = ['', 'Onvoldoende', 'Verbetering nodig', 'Voldoende', 'Goed', 'Uitstekend'];
 const evaluationCategories = ['Techniek','Tactiek','Gedrag','Fysiek','Mentaal','Overig'];
 function evaluationNode(tag, cls, text) {
@@ -59,7 +86,9 @@ let selectedEvaluationTeam='', selectedEvaluationPlayer='';
 async function loadEvaluationTeam(teamId){
     const version=++evaluationLoadVersion; selectedEvaluationTeam=teamId; selectedEvaluationPlayer=''; evaluationDraft.clear(); evaluationCriteria=[]; resetEvaluationFeedback();
     const player=ev('playerSelect'),block=ev('blockSelect'); evaluationOptions(player,'Selecteer een speelster',[],()=> ''); evaluationOptions(block,'Zonder ontwikkelblok',[],()=> ''); player.disabled=true; block.disabled=true; ev('criteriaContainer').textContent=teamId?'Gegevens laden…':'Selecteer een team.'; evaluationProgress();
-    if(!evaluationTeams.some(t=>t.id===teamId))return;
+    ev('evaluationTeamRole').textContent='';
+    if(!evaluationTeams.some(t=>t.id===teamId)||!canCreateEvaluation(evaluationTeamRoles.get(teamId)))return;
+    ev('evaluationTeamRole').textContent='Jouw rol: '+evaluationRoles[evaluationTeamRoles.get(teamId)];
     try{
         const results=await Promise.all([
             supabaseClient.from('players').select('id,first_name,last_name').eq('team_id',teamId).eq('active',true).order('first_name').order('last_name'),
@@ -80,8 +109,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
     ev('evaluationDate').value=evaluationToday();
     try{
         const user=await requireAuth(); if(!user)return;
-        const {data,error}=await supabaseClient.from('teams').select('id,name,season').eq('trainer_id',user.id).order('name'); if(error)throw error;
-        evaluationTeams=data; const team=ev('teamSelect'); evaluationOptions(team,'Selecteer een team',data,t=>`${t.name} - ${t.season}`); ev('evaluationFields').disabled=false; team.disabled=!data.length;
+        const data=await loadEvaluationTeams();
+        evaluationTeams=data; const team=ev('teamSelect'); evaluationOptions(team,'Selecteer een team',data,t=>[t.name,t.season,evaluationRoles[evaluationTeamRoles.get(t.id)]].filter(Boolean).join(' · ')); ev('evaluationFields').disabled=false; team.disabled=!data.length;
         team.addEventListener('change',()=>{if(hasEvaluationDraft()&&!window.confirm('Team wijzigen? De huidige invoer wordt gewist.')){team.value=selectedEvaluationTeam;return;}clearMessage();loadEvaluationTeam(team.value);});
         ev('playerSelect').addEventListener('change',()=>{const player=ev('playerSelect');if(hasEvaluationDraft()&&!window.confirm('Speelster wijzigen? De huidige invoer wordt gewist.')){player.value=selectedEvaluationPlayer;return;}selectedEvaluationPlayer=player.value;evaluationDraft.clear();resetEvaluationFeedback();renderEvaluationCriteria();});
         const params = new URLSearchParams(location.search);
@@ -96,12 +125,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
                 }else showMessage('De gekozen speelster is niet actief of niet beschikbaar.','warning');
             }
         }else if(requested)showMessage('Het gekozen team is niet beschikbaar.','warning');
-        else if(!data.length)showMessage('Maak eerst een team aan.','info');
+        else if(!data.length)showMessage('Geen teams beschikbaar om een evaluatie voor te maken.','info');
     }catch(error){console.error(error);showMessage('Teams konden niet worden geladen.','danger');}
 });
 
 function updateEvaluationSaveButton(){
-    ev('saveEvaluationButton').disabled = evaluationSaving || !ev('teamSelect').value || !ev('playerSelect').value || ev('playerSelect').disabled || !ev('evaluationDate').value || ![...evaluationDraft.values()].some(x=>x.score!==null);
+    ev('saveEvaluationButton').disabled = evaluationSaving || !canCreateEvaluation(evaluationTeamRoles.get(ev('teamSelect').value)) || ev('teamSelect').value!==selectedEvaluationTeam || !ev('playerSelect').value || ev('playerSelect').disabled || !ev('evaluationDate').value || ![...evaluationDraft.values()].some(x=>x.score!==null);
 }
 async function saveEvaluation(event){
     event.preventDefault();
@@ -109,14 +138,25 @@ async function saveEvaluation(event){
     if([...evaluationDraft.values()].some(x=>x.score===null && x.comment.trim())){
         showMessage('Geef criteria met een opmerking ook een score, of wis die opmerking.','warning');return;
     }
+    const teamId=ev('teamSelect').value;
     const payload={p_player_id:ev('playerSelect').value,p_block_id:ev('blockSelect').value||null,p_evaluation_date:ev('evaluationDate').value,p_strengths:ev('strengths').value,p_improvement_points:ev('improvementPoints').value,p_future_goal:ev('futureGoal').value,p_future_perspective:ev('futurePerspective').value,p_personal_message:ev('personalMessage').value,p_scores:[...evaluationDraft].filter(([,x])=>x.score!==null).map(([criterion_id,x])=>({criterion_id,score:x.score,comment:x.comment}))};
-    const fingerprint=JSON.stringify(payload);
+    const fingerprint=JSON.stringify({teamId,...payload});
     if(evaluationRequest && evaluationRequest.fingerprint!==fingerprint){showMessage('Een eerdere opslagpoging is nog niet bevestigd. Herstel de oorspronkelijke invoer en probeer opnieuw, of controleer eerst het dashboard.','warning');return;}
     evaluationRequest ||= {id:crypto.randomUUID(),fingerprint};
     const id=evaluationRequest.id;
     evaluationSaving=true; ev('evaluationFields').disabled=true; updateEvaluationSaveButton();clearMessage();
     ev('saveEvaluationButton').textContent='Bezig met opslaan…';
     try{
+        // De rol kan sinds het openen van de pagina gewijzigd zijn.
+        const role=await getEvaluationRole(teamId);
+        if(!role){
+            evaluationTeamRoles.delete(teamId);
+            ev('evaluationTeamRole').textContent='Geen schrijfrechten meer voor dit team.';
+            showMessage('Je hebt geen toegang meer om voor dit team een evaluatie op te slaan. Vernieuw de pagina.','warning');
+            return;
+        }
+        evaluationTeamRoles.set(teamId,role);
+        ev('evaluationTeamRole').textContent='Jouw rol: '+evaluationRoles[role];
         const {data,error}=await supabaseClient.rpc('save_evaluation',{p_evaluation_id:id,...payload});
         if(error || data!==id){
             // A retry after a lost response may find the original committed evaluation.
