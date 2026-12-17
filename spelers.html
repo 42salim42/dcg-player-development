@@ -12,6 +12,9 @@
 
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        #addPlayerButton[hidden] { display: none !important; }
+    </style>
 </head>
 
 <body style="visibility: hidden;">
@@ -43,8 +46,8 @@
             <div>
                 <h2 class="fw-bold mb-1">Speelsters</h2>
 
-                <p class="text-muted mb-0">
-                    Beheer de speelsters van jouw team.
+                <p id="playersPageDescription" class="text-muted mb-0">
+                    Bekijk de speelsters van jouw teams.
                 </p>
             </div>
 
@@ -52,7 +55,8 @@
         type="button"
         class="btn btn-dcg"
         data-bs-toggle="modal"
-        data-bs-target="#addPlayerModal">
+        data-bs-target="#addPlayerModal"
+        hidden disabled>
 
     <i class="bi bi-person-plus me-1"></i>
 
