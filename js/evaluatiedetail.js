@@ -30,6 +30,57 @@ async function getAuthorLabel(row,userId){
     }
     return own?'Jij':'Andere trainer (naam niet beschikbaar)';
 }
+// Gebruik uitsluitend scores van de reeds geautoriseerde, geopende evaluatie.
+function appendEvaluationRadar(out,r,scores){
+    const section=node('section','panel');
+    section.append(node('h3','h5','Radargrafiek van deze evaluatie'));
+    const status=node('p','muted small mb-3');
+    status.setAttribute('role','status');
+    section.append(status);
+    const wrap=node('div','mx-auto w-100 mb-3');
+    wrap.style.maxWidth='760px';
+    const canvas=node('canvas','');
+    canvas.id='evaluationRadar';
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label','Radargrafiek van de beoordeelde criteria in deze evaluatie. De exacte cijfers staan in de beoordelingen hieronder.');
+    wrap.append(canvas);
+    section.append(wrap);
+    if(validId(r.players?.team_id)&&validId(r.player_id)){
+        const link=node('a','btn btn-dcg','Bekijk volledige spelersontwikkeling');
+        link.href='ontwikkeling.html?'+new URLSearchParams({team:r.players.team_id,player:r.player_id}).toString();
+        section.append(link);
+    }
+    out.append(section);
+    try{
+        const api=window.DCGCharts;
+        const valid=scores.filter(s=>validId(s.criterion_id)&&Number.isInteger(s.score)&&s.score>=1&&s.score<=5);
+        if(!valid.length){
+            wrap.hidden=true;
+            status.textContent='Geen beoordeelde criteria beschikbaar voor de radargrafiek.';
+            return;
+        }
+        if(!api||typeof window.Chart!=='function')throw new Error('Grafiekmodule niet geladen.');
+        // Alleen beoordeelde criteria krijgen een as; ontbrekende scores worden niet als 0 getoond.
+        const model={
+            criteria:valid.map((s,i)=>({
+                id:s.criterion_id,name:s.criteria?.name||'Criterium',
+                category:s.criteria?.category||'Overig',sort_order:i,active:true
+            })),
+            blocks:r.development_blocks?.name&&r.block_id?[{id:r.block_id,name:r.development_blocks.name}]:[],
+            evaluations:[{id:r.id,block_id:r.block_id??null,evaluation_date:r.evaluation_date}],
+            scores:valid.map(s=>({evaluation_id:r.id,criterion_id:s.criterion_id,score:s.score}))
+        };
+        const data=api.radarData(model,[r.id]);
+        status.textContent='Scores 1–5 · '+valid.length+' beoordeelde criteria. Niet-beoordeelde criteria zijn weggelaten.'+
+            (valid.length<3?' Bij minder dan drie scores zie je alleen scorepunten of een lijn.':'');
+        api.render(canvas,'radar',data);
+    }catch(error){
+        wrap.hidden=true;
+        status.textContent='De radargrafiek kon niet worden weergegeven. De opgeslagen scores en feedback staan hieronder.';
+        console.warn('Radargrafiek niet beschikbaar',error?.code||error?.message);
+    }
+}
+
 document.addEventListener('DOMContentLoaded',async()=>{
     const out=el('evaluationDetail');
     try{
@@ -38,7 +89,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         const id=new URLSearchParams(location.search).get('id');
         if(!validId(id)){out.textContent='Ongeldige evaluatie.';return;}
         const {data:r,error}=await supabaseClient.from('evaluations')
-            .select('id,player_id,trainer_id,version,evaluation_date,strengths,improvement_points,future_goal,future_perspective,personal_message,players(first_name,last_name,team_id,teams(name)),development_blocks(name),evaluation_scores(score,comment,criterion_id,criteria(name,category,sort_order))')
+            .select('id,player_id,trainer_id,version,block_id,evaluation_date,strengths,improvement_points,future_goal,future_perspective,personal_message,players(first_name,last_name,team_id,teams(name)),development_blocks(name),evaluation_scores(score,comment,criterion_id,criteria(name,category,sort_order))')
             .eq('id',id).maybeSingle();
         if(error)throw error;
         if(!r){out.textContent='Evaluatie niet gevonden of geen toegang.';return;}
@@ -72,10 +123,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
             const hw=node('a','btn btn-outline-light','Huiswerk toevoegen');
             hw.href='huiswerk.html?from=evaluation&new=1&player='+encodeURIComponent(r.player_id)+'&evaluation='+encodeURIComponent(r.id);
             actions.append(goal,hw);
+            const next=node('a','btn btn-outline-light','Nieuwe evaluatie');
+            next.href='evaluatie.html?team='+encodeURIComponent(r.players.team_id);
+            actions.append(next);
         }
         if(actions.children.length)info.append(actions);
         out.append(info);
         const scores=[...(r.evaluation_scores||[])].sort((a,b)=>(a.criteria?.sort_order??0)-(b.criteria?.sort_order??0));
+        appendEvaluationRadar(out,r,scores);
         const panel=node('section','panel');
         panel.append(node('h3','h5','Beoordelingen ('+scores.length+')'),node('p','muted','Alleen daadwerkelijk beoordeelde criteria worden getoond.'));
         const groups=new Map();
@@ -102,6 +157,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
             feedback.append(node('h4','h6 accent mt-3',label),value);
         }
         out.append(feedback);
+        if(new URLSearchParams(location.search).get('saved')==='1')showMessage('Evaluatie succesvol opgeslagen.','success');
     }catch(e){out.textContent='Evaluatie kon niet worden geladen.';console.error(e?.code||'load error');}
 });
 
