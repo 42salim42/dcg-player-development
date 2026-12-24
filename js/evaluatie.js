@@ -168,7 +168,8 @@ async function saveEvaluation(event){
         }
         evaluationRequest=null; evaluationDraft.clear(); resetEvaluationFeedback();renderEvaluationCriteria();
         showMessage('Evaluatie succesvol opgeslagen.','success');
-        window.scrollTo({top:0,behavior:'smooth'});
+        // Pas naar de detailpagina nadat de opslag met het juiste ID bevestigd is.
+        location.replace('evaluatiedetail.html?id='+encodeURIComponent(id)+'&saved=1');
     }catch(error){console.error('Evaluatie opslaan mislukt',error?.code);showMessage('Opslaan niet bevestigd. Je invoer blijft behouden. Probeer opnieuw met dezelfde invoer. Controleer bij twijfel het dashboard.','danger');}
     finally{evaluationSaving=false;ev('evaluationFields').disabled=false;ev('saveEvaluationButton').textContent='Evaluatie opslaan';updateEvaluationSaveButton();}
 }
